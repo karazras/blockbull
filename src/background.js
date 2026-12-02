@@ -7,11 +7,12 @@ importScripts('settings.js');
 
 var INVENTORY_URL = 'https://www.twitch.tv/drops/inventory?tsb=auto';
 var TWITCH_TABS = 'https://www.twitch.tv/*';
-var CLOSE_AFTER_MIN = 2.5; // safety net if the inventory page never reports back
+var CLOSE_AFTER_MIN = 3;   // safety net if the inventory page never reports back
 var NOT_CHANNELS = new Set([
   '', 'directory', 'drops', 'settings', 'subscriptions', 'wallet', 'inventory', 'search', 'downloads',
   'p', 'jobs', 'turbo', 'friends', 'messages', 'payments', 'prime', 'store', 'videos', 'popout', 'moderator',
-  'u', 'login', 'signup', 'following', 'manager', 'broadcast'
+  'u', 'login', 'signup', 'following', 'manager', 'broadcast', 'team', 'clips', 'bits', 'help', 'collections',
+  'activate', 'redeem', 'privacy', 'legal', 'creatorcamp', 'event', 'twitchcon'
 ]);
 
 async function getSettings() {
@@ -84,7 +85,9 @@ async function closeAutoTab(tabId) {
   if (!tab || (tabId !== undefined && tabId !== tab.id)) return;
   await chrome.storage.session.remove('autoTabId');
   await chrome.alarms.clear('drops-close');
-  if (tab.active || !isInventory(tab.url)) return; // you took it over: leave it alone
+  // If you switched to it, it's yours now: leave it. Otherwise close it, even if Twitch redirected it
+  // (e.g. to the login page), as long as it is still on twitch.tv.
+  if (tab.active || !isTwitch(parse(tab.url || tab.pendingUrl))) return;
   await chrome.tabs.remove(tab.id).catch(function () { /* already closed */ });
 }
 
@@ -92,10 +95,10 @@ async function closeAutoTab(tabId) {
 async function checkDrops(force) {
   var s = await getSettings();
   if (!s.drops) return 'off';
+  if (await autoTab() !== null) return 'busy';
   var tabs = await chrome.tabs.query({ url: TWITCH_TABS });
   if (tabs.some(function (t) { return isInventory(t.url); })) return 'inventory-open';
   if (!force && !tabs.some(function (t) { return isChannel(t.url); })) return 'not-watching';
-  if (await autoTab() !== null) return 'busy';
   var tab = await chrome.tabs.create({ url: INVENTORY_URL, active: false });
   await chrome.storage.session.set({ autoTabId: tab.id });
   chrome.tabs.update(tab.id, { muted: true }).catch(function () { /* fine */ });
@@ -111,17 +114,17 @@ chrome.runtime.onInstalled.addListener(function () {
       settings: TSBSettings.clean(r.settings),
       stats: r.stats || { ads: 0, drops: 0 }
     });
-  }).then(schedule);
+  }).then(function () { return serial(schedule); });
 });
 
-chrome.runtime.onStartup.addListener(ensureAlarm);
-ensureAlarm().catch(function () { /* storage not ready */ });
+chrome.runtime.onStartup.addListener(function () { serial(ensureAlarm); });
+serial(ensureAlarm);
 
 chrome.storage.onChanged.addListener(function (changes, area) {
   if (area !== 'local' || !changes.settings) return;
   var a = TSBSettings.clean(changes.settings.oldValue);
   var b = TSBSettings.clean(changes.settings.newValue);
-  if (a.drops !== b.drops || a.intervalMin !== b.intervalMin) schedule(); // ads toggle keeps the timer
+  if (a.drops !== b.drops || a.intervalMin !== b.intervalMin) serial(schedule); // ads toggle keeps the timer
 });
 
 chrome.alarms.onAlarm.addListener(function (a) {

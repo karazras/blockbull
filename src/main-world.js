@@ -64,11 +64,19 @@
   var OrigWorker = window.Worker;
   if (typeof OrigWorker !== 'function') return;
 
+  // Returning an object from the constructor lets us fall back to the untouched worker if starting
+  // the filtered one throws (for example after a CSP change on Twitch's side).
   class TsbWorker extends OrigWorker {
     constructor(url, opts) {
       var wrapped = wrapUrl(url);
-      super(wrapped || url, opts);
-      if (wrapped) setTimeout(function () { URL.revokeObjectURL(wrapped); }, 30000);
+      var w = null;
+      if (wrapped) {
+        try { w = new OrigWorker(wrapped, opts); } catch (e) { w = null; }
+        setTimeout(function () { URL.revokeObjectURL(wrapped); }, 30000);
+      }
+      if (!w) w = new OrigWorker(url, opts);
+      Object.setPrototypeOf(w, new.target.prototype);
+      return w;
     }
   }
   window.Worker = TsbWorker;

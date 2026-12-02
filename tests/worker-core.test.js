@@ -176,6 +176,35 @@ test('during an ad on 1440p HEVC, an H.264-only backup is not used (ads stripped
   assert.equal(out.includes('ads.example'), false);
 });
 
+test('switching quality during an ad never reuses a search made for another quality', async () => {
+  const twoFormats = '#EXTM3U\n' +
+    '#EXT-X-STREAM-INF:BANDWIDTH=9000000,RESOLUTION=2560x1440,CODECS="hev1.1.6.L150.90,mp4a.40.2",VIDEO="chunked",FRAME-RATE=60.000\n' +
+    'https://weaver.hls.ttvnw.net/o-1440.m3u8\n' +
+    '#EXT-X-STREAM-INF:BANDWIDTH=3000000,RESOLUTION=1280x720,CODECS="avc1.4D401F,mp4a.40.2",VIDEO="720p60",FRAME-RATE=60.000\n' +
+    'https://weaver.hls.ttvnw.net/o-720.m3u8\n';
+  const backupMaster = '#EXTM3U\n' +
+    '#EXT-X-STREAM-INF:BANDWIDTH=3000000,RESOLUTION=1280x720,CODECS="avc1.4D401F,mp4a.40.2",VIDEO="720p60",FRAME-RATE=60.000\n' +
+    'https://weaver.hls.ttvnw.net/b-720.m3u8\n';
+  const { scope } = makeScope([
+    ['https://gql.twitch.tv/gql', tokenReply],
+    ['https://usher.ttvnw.net/', (url) => ({ body: url.includes('tok-') ? backupMaster : twoFormats })],
+    ['https://weaver.hls.ttvnw.net/o-', { body: ADS }],
+    ['https://weaver.hls.ttvnw.net/b-720', { body: CLEAN('avc720') }]
+  ]);
+  workerMain(INIT, H, scope);
+  await (await scope.fetch(USHER)).text();
+  const [p720, p1440] = [scope.fetch('https://weaver.hls.ttvnw.net/o-720.m3u8'), scope.fetch('https://weaver.hls.ttvnw.net/o-1440.m3u8')];
+  const out720 = await (await p720).text();
+  const out1440 = await (await p1440).text();
+  assert.match(out720, /avc720\.ts/);
+  assert.equal(out1440.includes('avc720'), false); // the HEVC rendition never gets the H.264 playlist
+});
+
+test('a leftover ad marker with only live segments is not treated as an ad', () => {
+  const leftover = '#EXTM3U\n#EXT-X-DATERANGE:ID="stitched-ad-1",CLASS="twitch-stitched-ad"\n#EXTINF:2.000,live\nhttps://e/1.ts\n';
+  assert.equal(H.hasAd(leftover), false);
+});
+
 test('the word "stitched" outside an ad tag does not count as an ad', () => {
   assert.equal(H.hasAd('#EXTM3U\n#EXT-X-TWITCH-INFO:NOTE="stitched"\n#EXTINF:2.000,live\nseg.ts\n'), false);
 });

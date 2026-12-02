@@ -1,0 +1,68 @@
+{
+  "extName": {
+    "message": "BlockBull"
+  },
+  "extDesc": {
+    "message": "Mira Twitch sin anuncios y reclama tus drops automáticamente. Funciona en local y no recoge datos. Sin relación con Twitch."
+  },
+  "popupAds": {
+    "message": "Quitar anuncios"
+  },
+  "popupAdsHint": {
+    "message": "Cambia el anuncio por el directo sin anuncios"
+  },
+  "popupDrops": {
+    "message": "Reclamar drops automáticamente"
+  },
+  "popupDropsHint": {
+    "message": "Mientras tengas un canal de Twitch abierto"
+  },
+  "popupInterval": {
+    "message": "Revisar drops cada"
+  },
+  "minutes": {
+    "message": "min"
+  },
+  "statAds": {
+    "message": "anuncios evitados"
+  },
+  "statDrops": {
+    "message": "drops reclamados"
+  },
+  "btnCheck": {
+    "message": "Reclamar drops ahora"
+  },
+  "btnReset": {
+    "message": "Poner a cero"
+  },
+  "msgChecking": {
+    "message": "Revisando…"
+  },
+  "msgOpened": {
+    "message": "Abriendo tu inventario de drops en segundo plano…"
+  },
+  "msgInventoryOpen": {
+    "message": "Tu inventario ya está abierto: se reclama ahí."
+  },
+  "msgBusy": {
+    "message": "Ya se está revisando, espera unos segundos."
+  },
+  "msgOff": {
+    "message": "Activa \"Reclamar drops automáticamente\" primero."
+  },
+  "msgError": {
+    "message": "No se pudo revisar ahora."
+  },
+  "msgReset": {
+    "message": "Contadores a cero."
+  },
+  "msgAdsOn": {
+    "message": "Anuncios bloqueados."
+  },
+  "msgAdsOff": {
+    "message": "Bloqueo desactivado. Recarga Twitch si ya había un anuncio."
+  },
+  "unofficial": {
+    "message": "No oficial. Sin relación con Twitch."
+  }
+}

@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <!-- BlockBull: original Iberian bull head (front view) on a rounded badge -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#E0313F"/>
+      <stop offset="1" stop-color="#8C1020"/>
+    </linearGradient>
+    <linearGradient id="horn" x1="0" y1="1" x2="0" y2="0">
+      <stop offset="0" stop-color="#E9DBBE"/>
+      <stop offset="0.7" stop-color="#FFF6E4"/>
+      <stop offset="1" stop-color="#3A2A1E"/>
+    </linearGradient>
+  </defs>
+  <rect x="6" y="6" width="116" height="116" rx="26" fill="url(#bg)"/>
+  <!-- horns: wide, forward-curving lyre shape -->
+  <path d="M47 47 C33 47 21 40 15 23 C14 20 17 19 19 21 C27 31 37 35 50 36 Z" fill="url(#horn)"/>
+  <path d="M81 47 C95 47 107 40 113 23 C114 20 111 19 109 21 C101 31 91 35 78 36 Z" fill="url(#horn)"/>
+  <!-- ears -->
+  <path d="M44 50 C34 48 25 51 20 57 C27 62 37 63 46 60 Z" fill="#0F0F10"/>
+  <path d="M84 50 C94 48 103 51 108 57 C101 62 91 63 82 60 Z" fill="#0F0F10"/>
+  <!-- head -->
+  <path d="M41 39 C54 32 74 32 87 39 C91 52 89 66 84 79 C80 91 77 101 72 106 C68 109 60 109 56 106 C51 101 48 91 44 79 C39 66 37 52 41 39 Z" fill="#0F0F10"/>
+  <!-- forehead curl -->
+  <path d="M56 40 C60 44 68 44 72 40 C70 47 58 47 56 40 Z" fill="#26262A"/>
+  <!-- eyes -->
+  <path d="M47 63 C51 61 56 62 59 66 C55 67 50 66 47 63 Z" fill="#FF5A5F"/>
+  <path d="M81 63 C77 61 72 62 69 66 C73 67 78 66 81 63 Z" fill="#FF5A5F"/>
+  <!-- muzzle and nostrils -->
+  <ellipse cx="64" cy="99" rx="13" ry="8.5" fill="#26262A"/>
+  <ellipse cx="58.5" cy="99.5" rx="2.6" ry="2" fill="#8C1020"/>
+  <ellipse cx="69.5" cy="99.5" rx="2.6" ry="2" fill="#8C1020"/>
+</svg>

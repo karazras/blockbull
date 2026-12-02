@@ -11,10 +11,12 @@
     var AD_MARK = 'stitched';
     var SEGMENT_TAGS = ['#EXTINF', '#EXT-X-PROGRAM-DATE-TIME', '#EXT-X-DISCONTINUITY', '#EXT-X-BYTERANGE', '#EXT-X-DATERANGE'];
 
-    // Ad marker on a DATERANGE tag (e.g. CLASS="twitch-stitched-ad"), not just the word anywhere.
+    // Ad = a "stitched" DATERANGE tag AND at least one segment that is not live. The second check
+    // ignores markers left behind after the ad segments have already scrolled out of the window.
     var AD_RE = /^#EXT-X-DATERANGE:.*stitched/m;
+    var NON_LIVE_RE = /^#EXTINF:[^,\r\n]*,(?!live\s*$).*$/m;
     function hasAd(text) {
-      return typeof text === 'string' && AD_RE.test(text);
+      return typeof text === 'string' && AD_RE.test(text) && NON_LIVE_RE.test(text);
     }
 
     function parseAttrs(s) {
@@ -82,7 +84,7 @@
         var v = variants[i];
         if (v.video === 'audio_only') continue;
         var fam = v.family || videoFamily(v.codecs);
-        if (want && fam !== want) continue;
+        if (fam !== want) continue; // unknown format only matches unknown format
         var score = Math.abs(v.height - target.height) * 10 + Math.abs(v.fps - target.fps);
         if (score < bestScore) { best = v; bestScore = score; }
       }
