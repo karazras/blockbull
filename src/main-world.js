@@ -53,7 +53,7 @@
       if (s.indexOf('blob:') !== 0) return null;
       var original = readText(s);
       if (!original || !/amazon-ivs|wasmworker/i.test(original)) return null;
-      var init = { ads: cfg.ads, tabId: tabId, channelName: CHANNEL };
+      var init = { ads: cfg.ads, tabId: tabId, channelName: CHANNEL, primary: 'embed' };
       var code = '(' + workerMain.toString() + ')(' + JSON.stringify(init) + ', (' + factory.toString() + ')(), self);\n' + original;
       return URL.createObjectURL(new Blob([code], { type: 'text/javascript' }));
     } catch (e) {

@@ -2,7 +2,7 @@
 
 Extensión para Brave y Chrome que:
 
-- **Quita los anuncios de Twitch.** Cuando empieza un anuncio, cambia el reproductor a una versión del mismo directo sin anuncios y con el mismo formato de vídeo, así que el 1080p y el 1440p siguen funcionando. Si no hay esa versión, se salta los trozos del anuncio.
+- **Quita los anuncios de Twitch.** Igual que la app Twitch Soberano: desde el principio reproduce la versión "embed" del directo (casi no lleva anuncios) si tiene las mismas calidades; si no, usa la normal. Cuando empieza un anuncio, cambia a otra versión del mismo directo sin anuncios y con el mismo formato de vídeo, así que el 1080p y el 1440p siguen funcionando. Si no hay ninguna, se salta los trozos del anuncio y el vídeo espera cargando hasta que acaba.
 - **Reclama tus drops solo.** Mientras tengas un canal de Twitch abierto, cada X minutos abre tu inventario de drops en una pestaña silenciada de fondo, pulsa "Reclamar" y la cierra.
 
 Todo funciona en tu navegador: sin servidores propios, sin recoger datos y sin tocar tu contraseña ni tu sesión.
@@ -53,7 +53,7 @@ Para volver a generar el icono y las imágenes de la tienda desde `assets/`:
 
 ## Límites
 
-- Twitch cambia su sistema de anuncios a menudo. Durante un anuncio puede salir un momento la pantalla de carga. Si todo lo visible es anuncio y no hay versión sin anuncios, se deja el original para no congelar el vídeo.
+- Twitch cambia su sistema de anuncios a menudo. Durante un anuncio puede salir un rato la pantalla de carga en vez del anuncio.
 - Reclamar drops funciona con Twitch en inglés, español, francés, alemán, portugués, italiano, polaco y ruso (textos del botón en `src/drops.js`).
 - Solo funciona en www.twitch.tv, no en reproductores de Twitch incrustados en otras webs.
 - Los scripts de la propia web de Twitch podrían falsear los contadores o apagar el bloqueo en esa pestaña. No tienen acceso a tu cuenta ni a la extensión.
