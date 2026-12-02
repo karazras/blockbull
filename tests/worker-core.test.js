@@ -156,6 +156,26 @@ test('a window that is only ads is left as is instead of emptied', async () => {
   assert.equal(out, ONLY_ADS);
 });
 
+test('during an ad on 1440p HEVC, an H.264-only backup is not used (ads stripped instead)', async () => {
+  const hevcMaster = '#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=9000000,RESOLUTION=2560x1440,CODECS="hev1.1.6.L150.90,mp4a.40.2",' +
+    'VIDEO="chunked",FRAME-RATE=60.000\nhttps://weaver.hls.ttvnw.net/orig-1440.m3u8\n';
+  const h264Backup = '#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=6000000,RESOLUTION=1920x1080,CODECS="avc1.64002A,mp4a.40.2",' +
+    'VIDEO="chunked",FRAME-RATE=60.000\nhttps://weaver.hls.ttvnw.net/bk-1080.m3u8\n';
+  const { scope, calls } = makeScope([
+    ['https://gql.twitch.tv/gql', tokenReply],
+    ['https://usher.ttvnw.net/', (url) => ({ body: url.includes('tok-') ? h264Backup : hevcMaster })],
+    ['https://weaver.hls.ttvnw.net/orig-1440', { body: ADS }],
+    ['https://weaver.hls.ttvnw.net/bk-1080', { body: CLEAN('wrongcodec') }]
+  ]);
+  workerMain(INIT, H, scope);
+  await (await scope.fetch(USHER)).text();
+  const out = await (await scope.fetch('https://weaver.hls.ttvnw.net/orig-1440.m3u8')).text();
+  assert.equal(out.includes('wrongcodec'), false);
+  assert.equal(calls.some((c) => c.url.includes('bk-1080')), false);
+  assert.match(out, /live9\.ts/);
+  assert.equal(out.includes('ads.example'), false);
+});
+
 test('the word "stitched" outside an ad tag does not count as an ad', () => {
   assert.equal(H.hasAd('#EXTM3U\n#EXT-X-TWITCH-INFO:NOTE="stitched"\n#EXTINF:2.000,live\nseg.ts\n'), false);
 });

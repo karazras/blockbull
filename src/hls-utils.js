@@ -25,7 +25,19 @@
       return out;
     }
 
-    // Master playlist -> [{url, width, height, fps, bandwidth, video}]
+    // Video format family from an HLS CODECS list. Renditions of different families can't be swapped:
+    // the player would get e.g. H.264 data where it expects HEVC, fail to decode it and then block that
+    // quality as "not supported by your device" (this is what greyed out 1440p).
+    function videoFamily(codecs) {
+      var c = String(codecs || '').toLowerCase();
+      if (/(^|,)\s*(hvc1|hev1)/.test(c)) return 'hevc';
+      if (/(^|,)\s*av01/.test(c)) return 'av1';
+      if (/(^|,)\s*(avc1|avc3)/.test(c)) return 'avc';
+      if (/mp4a|opus|ac-3|ec-3/.test(c)) return 'audio';
+      return '';
+    }
+
+    // Master playlist -> [{url, width, height, fps, bandwidth, video, codecs, family}]
     function parseMaster(text, baseUrl) {
       var lines = String(text || '').split(/\r?\n/);
       var out = [];
@@ -47,27 +59,34 @@
           height: parseInt(res[1], 10) || 0,
           fps: parseFloat(a['FRAME-RATE']) || 0,
           bandwidth: parseInt(a.BANDWIDTH, 10) || 0,
-          video: a.VIDEO || ''
+          video: a.VIDEO || '',
+          codecs: a.CODECS || '',
+          family: a.VIDEO === 'audio_only' ? 'audio' : videoFamily(a.CODECS)
         });
       }
       return out;
     }
 
-    // Closest variant to the one Twitch's player was playing.
+    // Closest variant to the one Twitch's player was playing, always with the same video format.
+    // Returns null when the backup has no compatible rendition (then the caller strips ads instead).
     function pickVariant(variants, target) {
       if (!variants || !variants.length) return null;
       if (!target) return variants[0];
       if (target.video === 'audio_only') {
         for (var k = 0; k < variants.length; k++) if (variants[k].video === 'audio_only') return variants[k];
+        return null;
       }
+      var want = target.family || videoFamily(target.codecs);
       var best = null, bestScore = Infinity;
       for (var i = 0; i < variants.length; i++) {
         var v = variants[i];
-        if (v.video === 'audio_only' && target.video !== 'audio_only') continue;
+        if (v.video === 'audio_only') continue;
+        var fam = v.family || videoFamily(v.codecs);
+        if (want && fam !== want) continue;
         var score = Math.abs(v.height - target.height) * 10 + Math.abs(v.fps - target.fps);
         if (score < bestScore) { best = v; bestScore = score; }
       }
-      return best || variants[0];
+      return best;
     }
 
     function isSegmentTag(line) {
@@ -121,7 +140,7 @@
 
     return {
       hasAd: hasAd, parseMaster: parseMaster, pickVariant: pickVariant,
-      stripAds: stripAds, absolutize: absolutize, AD_MARK: AD_MARK
+      stripAds: stripAds, absolutize: absolutize, videoFamily: videoFamily, AD_MARK: AD_MARK
     };
   }
 

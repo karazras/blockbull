@@ -80,6 +80,34 @@ test('pickVariant keeps the same quality when possible', () => {
   assert.equal(H.pickVariant([], { height: 720 }), null);
 });
 
+test('videoFamily tells H.264, HEVC, AV1 and audio apart', () => {
+  assert.equal(H.videoFamily('avc1.64002A,mp4a.40.2'), 'avc');
+  assert.equal(H.videoFamily('hev1.1.6.L150.90,mp4a.40.2'), 'hevc');
+  assert.equal(H.videoFamily('hvc1.2.4.L153.B0'), 'hevc');
+  assert.equal(H.videoFamily('av01.0.08M.08,mp4a.40.2'), 'av1');
+  assert.equal(H.videoFamily('mp4a.40.2'), 'audio');
+  assert.equal(H.videoFamily(''), '');
+});
+
+test('pickVariant never swaps a 1440p HEVC rendition for an H.264 one', () => {
+  const original = H.parseMaster([
+    '#EXTM3U',
+    '#EXT-X-STREAM-INF:BANDWIDTH=9000000,RESOLUTION=2560x1440,CODECS="hev1.1.6.L150.90,mp4a.40.2",VIDEO="chunked",FRAME-RATE=60.000',
+    'https://a.ttvnw.net/1440.m3u8',
+    '#EXT-X-STREAM-INF:BANDWIDTH=6000000,RESOLUTION=1920x1080,CODECS="avc1.64002A,mp4a.40.2",VIDEO="1080p60",FRAME-RATE=60.000',
+    'https://a.ttvnw.net/1080.m3u8'
+  ].join('\n'), 'https://u.example/');
+  const backupH264Only = H.parseMaster([
+    '#EXTM3U',
+    '#EXT-X-STREAM-INF:BANDWIDTH=6000000,RESOLUTION=1920x1080,CODECS="avc1.64002A,mp4a.40.2",VIDEO="chunked",FRAME-RATE=60.000',
+    'https://b.ttvnw.net/1080.m3u8'
+  ].join('\n'), 'https://u.example/');
+  assert.equal(original[0].family, 'hevc');
+  assert.equal(H.pickVariant(backupH264Only, original[0]), null);
+  assert.equal(H.pickVariant(backupH264Only, original[1]).url, 'https://b.ttvnw.net/1080.m3u8');
+  assert.equal(H.pickVariant(original, original[0]).url, 'https://a.ttvnw.net/1440.m3u8');
+});
+
 test('stripAds removes ad segments, ad markers and prefetch, and fixes the sequence', () => {
   const r = H.stripAds(MEDIA_AD);
   assert.equal(r.removed, 2);
