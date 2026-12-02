@@ -15,7 +15,9 @@
   function tsbWorkerMain(init, H, scope) {
     var CLIENT_ID = 'kimne78kx3ncx6brgo4mv6wki5h1ko'; // Twitch's public web client id (not a secret)
     var GQL_URL = 'https://gql.twitch.tv/gql';
-    var BACKUP_TYPES = ['embed', 'popout', 'autoplay', 'picture-by-picture'];
+    // Same player types as the Twitch Soberano app (plus popout), in the same order.
+    var BACKUP_TYPES = ['embed', 'autoplay', 'picture-by-picture', 'thunderdome', 'popout'];
+    var PRIMARY_WAIT_MS = 3000;          // max extra wait at stream start to get the "embed" version
     var BACKUP_TTL_MS = 4 * 60 * 1000;   // reuse a backup master playlist for a few minutes
     var RETRY_AFTER_FAIL_MS = 10 * 1000; // if every backup had ads, only strip for a while
     var WAIT_FOR_BACKUP_MS = 2000;       // never hold the player longer than this per playlist refresh
@@ -29,9 +31,11 @@
     scope.__tsbWorkerHooked = true;
 
     var state = { ads: !init || init.ads !== false };
+    // Like the app, play the "embed" version from the start (it gets far fewer ads). null = off.
+    var primaryType = init && typeof init.primary === 'string' ? init.primary : null;
     var tabId = init && init.tabId;
     var realFetch = scope.fetch.bind(scope);
-    var channels = new Map(); // login -> {usherUrl, inAd, backup, lastType, failAt}
+    var channels = new Map(); // login -> {usherUrl, inAd, backup, lastType, failAt, pending, primary, lastClean}
     var media = new Map();    // media playlist url -> {login, variant}
 
     var bc = null;
@@ -119,9 +123,9 @@
     async function searchBackup(login, ch, variant) {
       var now = Date.now();
       var key = failKey(variant);
-      var order = ch.lastType
+      var order = (ch.lastType
         ? [ch.lastType].concat(BACKUP_TYPES.filter(function (t) { return t !== ch.lastType; }))
-        : BACKUP_TYPES;
+        : BACKUP_TYPES).filter(function (t) { return t !== ch.primary; });
       for (var i = 0; i < order.length; i++) {
         var type = order[i];
         try {
@@ -159,21 +163,58 @@
       return null;
     }
 
+    // false when Twitch already decided this viewer gets no ads (Turbo, subscriber...): keep its version.
+    function tokenShowsAds(usherUrl) {
+      try {
+        var v = JSON.parse(new URL(usherUrl).searchParams.get('token') || '{}');
+        return v.show_ads !== false && v.hide_ads !== true;
+      } catch (e) { return true; }
+    }
+
+    // Same quality list? Every original rendition needs one with the same height and video format.
+    function sameRenditions(orig, alt) {
+      return orig.every(function (o) {
+        return alt.some(function (a) { return a.height === o.height && a.family === o.family; });
+      });
+    }
+
+    async function primaryMaster(login, usherUrl, origVariants) {
+      var tok = await getToken(login, primaryType);
+      if (!tok) return null;
+      var mu = new URL(usherUrl);
+      mu.searchParams.set('token', tok.value);
+      mu.searchParams.set('sig', tok.signature);
+      var r = await realFetch(mu.href, { credentials: 'omit' });
+      if (!r.ok) return null;
+      var text = await r.text();
+      var vars = H.parseMaster(text, mu.href);
+      if (!vars.length || !vars.every(function (v) { return isVideoHost(v.url); })) return null;
+      if (!sameRenditions(origVariants, vars)) return null; // e.g. no 1440p there: keep Twitch's own
+      return { text: text, variants: vars };
+    }
+
     async function onMaster(input, opts, url, login) {
       var res = await realFetch(input, opts);
       if (!res.ok) return res;
       var text = await res.clone().text();
       var variants = H.parseMaster(text, url);
+      var usedPrimary = null;
+      if (state.ads && primaryType && variants.length && tokenShowsAds(url)) {
+        try {
+          var alt = await Promise.race([primaryMaster(login, url, variants), wait(PRIMARY_WAIT_MS)]);
+          if (alt && alt.text) { text = alt.text; variants = alt.variants; usedPrimary = primaryType; }
+        } catch (e) { /* keep Twitch's own version */ }
+      }
       media.forEach(function (v, k) { if (v.login === login) media.delete(k); });
       variants.forEach(function (v) { media.set(v.url, { login: login, variant: v }); });
       var prev = channels.get(login);
       channels.set(login, {
-        usherUrl: url, backup: null, pending: new Map(),
+        usherUrl: url, backup: null, pending: new Map(), primary: usedPrimary, lastClean: new Map(),
         inAd: prev ? prev.inAd : false,            // a master refetch mid-break is still the same break
         lastType: prev ? prev.lastType : null,
         failAt: prev ? prev.failAt : new Map()
       });
-      return res; // master playlist is never changed
+      return usedPrimary ? rebuild(res, text) : res;
     }
 
     async function onMedia(input, opts, ctx) {
@@ -182,15 +223,18 @@
       var text = await res.clone().text();
       var ch = channels.get(ctx.login);
       if (!ch || !H.hasAd(text)) {
+        if (ch) ch.lastClean.set(ctx.variant.url, text);
         if (ch && ch.inAd) { ch.inAd = false; notify('ad-end', ctx.login); }
         return res; // no ad: hand back Twitch's own response untouched
       }
       if (!ch.inAd) { ch.inAd = true; notify('ad-start', ctx.login); }
       var clean = await Promise.race([backupPlaylist(ctx.login, ch, ctx.variant), wait(WAIT_FOR_BACKUP_MS)]);
       if (typeof clean !== 'string') {
+        // Last resort, like the app: never let the ad through. Cut the ad segments; if nothing is left,
+        // repeat the last ad-free playlist so the player just waits (loading) until the break ends.
         var stripped = H.stripAds(text);
-        // if the whole window is ads, keep the original rather than risk freezing the player
-        clean = stripped.kept > 0 ? stripped.text : text;
+        var last = ch.lastClean.get(ctx.variant.url);
+        clean = stripped.kept > 0 || !last ? stripped.text : last;
       }
       return rebuild(res, clean);
     }

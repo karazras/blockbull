@@ -11,12 +11,11 @@
     var AD_MARK = 'stitched';
     var SEGMENT_TAGS = ['#EXTINF', '#EXT-X-PROGRAM-DATE-TIME', '#EXT-X-DISCONTINUITY', '#EXT-X-BYTERANGE', '#EXT-X-DATERANGE'];
 
-    // Ad = a "stitched" DATERANGE tag AND at least one segment that is not live. The second check
-    // ignores markers left behind after the ad segments have already scrolled out of the window.
+    // Ad, same rule as the app: a "stitched" ad tag OR any segment whose title is not "live".
     var AD_RE = /^#EXT-X-DATERANGE:.*stitched/m;
-    var NON_LIVE_RE = /^#EXTINF:[^,\r\n]*,(?!live\s*$).*$/m;
+    var NON_LIVE_RE = /^#EXTINF:[^,\r\n]*,[ \t]*(?!live[ \t]*\r?$)[^\s].*$/im;
     function hasAd(text) {
-      return typeof text === 'string' && AD_RE.test(text) && NON_LIVE_RE.test(text);
+      return typeof text === 'string' && (AD_RE.test(text) || NON_LIVE_RE.test(text));
     }
 
     function parseAttrs(s) {
@@ -116,7 +115,8 @@
         // segment URI: decide using its EXTINF
         var inf = null;
         for (var p = 0; p < pending.length; p++) if (pending[p].indexOf('#EXTINF') === 0) inf = pending[p];
-        var isAd = !!inf && !/,live\s*$/.test(inf);
+        var title = inf ? inf.slice(inf.indexOf(',') + 1).trim().toLowerCase() : 'live';
+        var isAd = title !== '' && title !== 'live'; // same rule as hasAd()
         if (isAd) {
           removed++;
           if (!kept) leading++;

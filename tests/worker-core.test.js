@@ -142,9 +142,10 @@ test('backup playlists from unknown hosts are refused', async () => {
   assert.equal(calls.some((c) => c.url.startsWith('https://evil.example')), false);
 });
 
-test('a window that is only ads is left as is instead of emptied', async () => {
-  const ONLY_ADS = '#EXTM3U\n#EXT-X-MEDIA-SEQUENCE:1\n#EXT-X-DATERANGE:ID="stitched-ad-y",CLASS="twitch-stitched-ad"\n' +
-    '#EXTINF:2.000,Amazon\nhttps://ads.example/a.ts\n';
+const ONLY_ADS = '#EXTM3U\n#EXT-X-MEDIA-SEQUENCE:1\n#EXT-X-DATERANGE:ID="stitched-ad-y",CLASS="twitch-stitched-ad"\n' +
+  '#EXTINF:2.000,Amazon\nhttps://ads.example/a.ts\n';
+
+test('a window that is only ads, with no backup, never reaches the player', async () => {
   const { scope } = makeScope([
     ['https://gql.twitch.tv/gql', { body: '{"data":{}}' }],
     ['https://usher.ttvnw.net/', { body: masterFor('o') }],
@@ -153,7 +154,63 @@ test('a window that is only ads is left as is instead of emptied', async () => {
   workerMain(INIT, H, scope);
   await (await scope.fetch(USHER)).text();
   const out = await (await scope.fetch('https://weaver.hls.ttvnw.net/o-720.m3u8')).text();
-  assert.equal(out, ONLY_ADS);
+  assert.equal(out.includes('ads.example'), false);
+});
+
+test('a window that is only ads repeats the last ad-free playlist (player waits)', async () => {
+  let body = CLEAN('before');
+  const { scope } = makeScope([
+    ['https://gql.twitch.tv/gql', { body: '{"data":{}}' }],
+    ['https://usher.ttvnw.net/', { body: masterFor('o') }],
+    ['https://weaver.hls.ttvnw.net/o-720', () => ({ body })]
+  ]);
+  workerMain(INIT, H, scope);
+  await (await scope.fetch(USHER)).text();
+  await (await scope.fetch('https://weaver.hls.ttvnw.net/o-720.m3u8')).text();
+  body = ONLY_ADS;
+  const out = await (await scope.fetch('https://weaver.hls.ttvnw.net/o-720.m3u8')).text();
+  assert.equal(out, CLEAN('before'));
+});
+
+test('with primary "embed", the embed version plays from the start when it has the same qualities', async () => {
+  const { scope } = makeScope([
+    ['https://gql.twitch.tv/gql', tokenReply],
+    ['https://usher.ttvnw.net/', (url) => ({ body: url.includes('tok-embed') ? masterFor('embed') : masterFor('orig') })],
+    ['https://weaver.hls.ttvnw.net/embed-720', { body: CLEAN('embed') }]
+  ]);
+  workerMain({ ...INIT, primary: 'embed' }, H, scope);
+  const master = await (await scope.fetch(USHER)).text();
+  assert.match(master, /embed-1080/);
+  assert.equal(master.includes('orig-'), false);
+  const out = await (await scope.fetch('https://weaver.hls.ttvnw.net/embed-720.m3u8')).text();
+  assert.equal(out, CLEAN('embed'));
+});
+
+test('with primary "embed", Twitch\'s own version is kept when embed lacks a quality (no lost 1440p)', async () => {
+  const orig = '#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=9000000,RESOLUTION=2560x1440,CODECS="hev1.1.6.L150.90,mp4a.40.2",' +
+    'VIDEO="chunked",FRAME-RATE=60.000\nhttps://weaver.hls.ttvnw.net/orig-1440.m3u8\n';
+  const embed = '#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=6000000,RESOLUTION=1920x1080,CODECS="avc1.64002A,mp4a.40.2",' +
+    'VIDEO="chunked",FRAME-RATE=60.000\nhttps://weaver.hls.ttvnw.net/embed-1080.m3u8\n';
+  const { scope } = makeScope([
+    ['https://gql.twitch.tv/gql', tokenReply],
+    ['https://usher.ttvnw.net/', (url) => ({ body: url.includes('tok-embed') ? embed : orig })]
+  ]);
+  workerMain({ ...INIT, primary: 'embed' }, H, scope);
+  const master = await (await scope.fetch(USHER)).text();
+  assert.equal(master, orig);
+});
+
+test('with primary "embed", viewers Twitch shows no ads to keep their own version', async () => {
+  const { scope, calls } = makeScope([
+    ['https://gql.twitch.tv/gql', tokenReply],
+    ['https://usher.ttvnw.net/', { body: masterFor('orig') }]
+  ]);
+  workerMain({ ...INIT, primary: 'embed' }, H, scope);
+  const noAds = 'https://usher.ttvnw.net/api/v2/channel/hls/somechannel.m3u8?token=' +
+    encodeURIComponent('{"show_ads":false}') + '&sig=x';
+  const master = await (await scope.fetch(noAds)).text();
+  assert.equal(master, masterFor('orig'));
+  assert.equal(calls.some((c) => c.url.includes('gql.twitch.tv')), false);
 });
 
 test('during an ad on 1440p HEVC, an H.264-only backup is not used (ads stripped instead)', async () => {
@@ -200,9 +257,12 @@ test('switching quality during an ad never reuses a search made for another qual
   assert.equal(out1440.includes('avc720'), false); // the HEVC rendition never gets the H.264 playlist
 });
 
-test('a leftover ad marker with only live segments is not treated as an ad', () => {
-  const leftover = '#EXTM3U\n#EXT-X-DATERANGE:ID="stitched-ad-1",CLASS="twitch-stitched-ad"\n#EXTINF:2.000,live\nhttps://e/1.ts\n';
-  assert.equal(H.hasAd(leftover), false);
+test('ad detection matches the app: ad tag OR any segment not titled "live"', () => {
+  const marker = '#EXTM3U\n#EXT-X-DATERANGE:ID="stitched-ad-1",CLASS="twitch-stitched-ad"\n#EXTINF:2.000,live\nhttps://e/1.ts\n';
+  assert.equal(H.hasAd(marker), true);
+  assert.equal(H.hasAd('#EXTM3U\n#EXTINF:2.000,Amazon|123\nhttps://e/1.ts\n'), true);
+  assert.equal(H.hasAd('#EXTM3U\n#EXTINF:2.000,live\r\nhttps://e/1.ts\r\n'), false);
+  assert.equal(H.hasAd('#EXTM3U\n#EXTINF:2.000,\nhttps://e/1.ts\n'), false);
 });
 
 test('the word "stitched" outside an ad tag does not count as an ad', () => {
