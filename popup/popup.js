@@ -3,18 +3,25 @@
   var $ = function (id) { return document.getElementById(id); };
   var settings = TSBSettings.clean(null);
 
+  var t = function (key) { return chrome.i18n.getMessage(key) || key; };
+
+  document.documentElement.lang = chrome.i18n.getUILanguage().split('-')[0];
+  Array.prototype.forEach.call(document.querySelectorAll('[data-i18n]'), function (el) {
+    el.textContent = t(el.getAttribute('data-i18n'));
+  });
+
   var MESSAGES = {
-    opened: 'Abriendo tu inventario de drops en segundo plano…',
-    'inventory-open': 'Tu inventario ya está abierto: se reclama ahí.',
-    busy: 'Ya se está revisando, espera unos segundos.',
-    off: 'Activa "Reclamar drops solo" primero.',
-    error: 'No se pudo revisar ahora.'
+    opened: t('msgOpened'),
+    'inventory-open': t('msgInventoryOpen'),
+    busy: t('msgBusy'),
+    off: t('msgOff'),
+    error: t('msgError')
   };
 
   TSBSettings.INTERVALS.forEach(function (m) {
     var o = document.createElement('option');
     o.value = String(m);
-    o.textContent = m + ' min';
+    o.textContent = m + ' ' + t('minutes');
     $('interval').appendChild(o);
   });
 
@@ -50,13 +57,13 @@
 
   $('ads').addEventListener('change', function () {
     save();
-    $('status').textContent = settings.ads ? 'Anuncios bloqueados.' : 'Bloqueo desactivado. Recarga Twitch si ya había un anuncio.';
+    $('status').textContent = settings.ads ? t('msgAdsOn') : t('msgAdsOff');
   });
   $('drops').addEventListener('change', save);
   $('interval').addEventListener('change', save);
 
   $('checkNow').addEventListener('click', function () {
-    $('status').textContent = 'Revisando…';
+    $('status').textContent = t('msgChecking');
     chrome.runtime.sendMessage({ type: 'check-now' }).then(function (r) {
       $('status').textContent = MESSAGES[r && r.result] || MESSAGES.error;
     }).catch(function () { $('status').textContent = MESSAGES.error; });
@@ -64,7 +71,7 @@
 
   $('reset').addEventListener('click', function () {
     chrome.runtime.sendMessage({ type: 'reset-stats' }).then(function (r) {
-      $('status').textContent = r && r.ok ? 'Contadores a cero.' : MESSAGES.error;
+      $('status').textContent = r && r.ok ? t('msgReset') : MESSAGES.error;
     }).catch(function () { $('status').textContent = MESSAGES.error; });
   });
 })();

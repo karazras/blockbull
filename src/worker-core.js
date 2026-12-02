@@ -99,17 +99,26 @@
       return t;
     }
 
-    // One search at a time per channel; repeated playlist refreshes share it.
+    function failKey(variant) { return (variant && (variant.family || variant.url)) || '?'; }
+
+    // One search at a time per quality; refreshes of the same playlist share it. A search started for
+    // one quality is never handed to another (it could be a different video format).
     function backupPlaylist(login, ch, variant) {
-      if (ch.failAt && Date.now() - ch.failAt < RETRY_AFTER_FAIL_MS) return Promise.resolve(null);
-      if (!ch.pending) {
-        ch.pending = searchBackup(login, ch, variant).finally(function () { ch.pending = null; });
+      var key = failKey(variant);
+      var failedAt = ch.failAt.get(key) || 0;
+      if (failedAt && Date.now() - failedAt < RETRY_AFTER_FAIL_MS) return Promise.resolve(null);
+      var id = variant ? variant.url : '';
+      var p = ch.pending.get(id);
+      if (!p) {
+        p = searchBackup(login, ch, variant).finally(function () { ch.pending.delete(id); });
+        ch.pending.set(id, p);
       }
-      return ch.pending;
+      return p;
     }
 
     async function searchBackup(login, ch, variant) {
       var now = Date.now();
+      var key = failKey(variant);
       var order = ch.lastType
         ? [ch.lastType].concat(BACKUP_TYPES.filter(function (t) { return t !== ch.lastType; }))
         : BACKUP_TYPES;
@@ -131,13 +140,14 @@
             ch.backup = b;
           }
           var pick = H.pickVariant(b.variants, variant);
-          if (!pick || !isVideoHost(pick.url)) { ch.backup = null; continue; }
+          if (!pick) continue; // this backup has no rendition in the same format: keep it for other qualities
+          if (!isVideoHost(pick.url)) { ch.backup = null; continue; }
           var pr = await realFetch(pick.url, { credentials: 'omit' });
           if (!pr.ok) { ch.backup = null; continue; }
           var text = await pr.text();
           if (!H.hasAd(text)) {
             ch.lastType = type;
-            ch.failAt = 0;
+            ch.failAt.delete(key);
             return H.absolutize(text, pick.url);
           }
           ch.backup = null;
@@ -145,7 +155,7 @@
           ch.backup = null;
         }
       }
-      ch.failAt = Date.now();
+      ch.failAt.set(key, Date.now());
       return null;
     }
 
@@ -158,8 +168,10 @@
       variants.forEach(function (v) { media.set(v.url, { login: login, variant: v }); });
       var prev = channels.get(login);
       channels.set(login, {
-        usherUrl: url, inAd: false, backup: null, pending: null,
-        lastType: prev ? prev.lastType : null, failAt: prev ? prev.failAt : 0
+        usherUrl: url, backup: null, pending: new Map(),
+        inAd: prev ? prev.inAd : false,            // a master refetch mid-break is still the same break
+        lastType: prev ? prev.lastType : null,
+        failAt: prev ? prev.failAt : new Map()
       });
       return res; // master playlist is never changed
     }

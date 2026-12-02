@@ -1,0 +1,68 @@
+{
+  "extName": {
+    "message": "BlockBull"
+  },
+  "extDesc": {
+    "message": "Watch Twitch without ads and claim your drops automatically. Runs locally, collects no data. Not affiliated with Twitch."
+  },
+  "popupAds": {
+    "message": "Block ads"
+  },
+  "popupAdsHint": {
+    "message": "Swaps ad breaks for the ad-free stream"
+  },
+  "popupDrops": {
+    "message": "Auto-claim drops"
+  },
+  "popupDropsHint": {
+    "message": "While a Twitch channel is open"
+  },
+  "popupInterval": {
+    "message": "Check drops every"
+  },
+  "minutes": {
+    "message": "min"
+  },
+  "statAds": {
+    "message": "ads skipped"
+  },
+  "statDrops": {
+    "message": "drops claimed"
+  },
+  "btnCheck": {
+    "message": "Claim drops now"
+  },
+  "btnReset": {
+    "message": "Reset"
+  },
+  "msgChecking": {
+    "message": "Checking…"
+  },
+  "msgOpened": {
+    "message": "Opening your drops inventory in the background…"
+  },
+  "msgInventoryOpen": {
+    "message": "Your inventory is already open: drops are claimed there."
+  },
+  "msgBusy": {
+    "message": "Already checking, wait a few seconds."
+  },
+  "msgOff": {
+    "message": "Turn on \"Auto-claim drops\" first."
+  },
+  "msgError": {
+    "message": "Could not check right now."
+  },
+  "msgReset": {
+    "message": "Counters reset."
+  },
+  "msgAdsOn": {
+    "message": "Ads blocked."
+  },
+  "msgAdsOff": {
+    "message": "Blocking off. Reload Twitch if an ad was already playing."
+  },
+  "unofficial": {
+    "message": "Unofficial. Not affiliated with Twitch."
+  }
+}

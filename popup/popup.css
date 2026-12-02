@@ -42,3 +42,4 @@ button.ghost { flex: 0 0 auto; background: transparent; border: 1px solid var(--
 button.ghost:hover { color: var(--text); }
 button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 #status { min-height: 18px; margin: 10px 0 0; color: var(--muted); font-size: 12px; }
+.foot { margin: 6px 0 0; color: var(--muted); font-size: 10px; opacity: .7; }

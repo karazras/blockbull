@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BlockBull — Privacy Policy</title>
+<style>
+  :root { --bg: #fbfaf8; --text: #1d1b1a; --muted: #6b6560; --line: #e6e1dc; --accent: #b3172b; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #121112; --text: #ecebea; --muted: #a39d98; --line: #2c2a2b; --accent: #ff5a66; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.6 system-ui, "Segoe UI", sans-serif; }
+  main { max-width: 720px; margin: 0 auto; padding: 48px 24px 72px; }
+  header { display: flex; align-items: center; gap: 16px; margin-bottom: 8px; }
+  header svg { width: 56px; height: 56px; flex: none; }
+  h1 { font-size: 30px; line-height: 1.2; margin: 0; letter-spacing: -0.3px; }
+  .date { color: var(--muted); font-size: 14px; margin: 4px 0 24px; }
+  nav { display: flex; gap: 10px; margin-bottom: 32px; }
+  nav a { padding: 6px 14px; border: 1px solid var(--line); border-radius: 999px; color: var(--text); text-decoration: none; font-size: 14px; }
+  nav a:hover { border-color: var(--accent); }
+  section + section { border-top: 1px solid var(--line); margin-top: 48px; padding-top: 40px; }
+  h2 { font-size: 22px; margin: 0 0 16px; }
+  h3 { font-size: 16px; margin: 28px 0 6px; }
+  p, ul { margin: 0 0 12px; }
+  ul { padding-left: 20px; }
+  li { margin-bottom: 6px; }
+  code { font: 14px ui-monospace, Consolas, monospace; background: color-mix(in srgb, var(--line) 60%, transparent); padding: 1px 5px; border-radius: 4px; }
+  strong { font-weight: 650; }
+  .lead { font-size: 18px; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <svg viewBox="0 0 128 128" aria-hidden="true">
+      <defs>
+        <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#E0313F"/><stop offset="1" stop-color="#8C1020"/></linearGradient>
+        <linearGradient id="horn" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#E9DBBE"/><stop offset="0.7" stop-color="#FFF6E4"/><stop offset="1" stop-color="#3A2A1E"/></linearGradient>
+      </defs>
+      <rect x="6" y="6" width="116" height="116" rx="26" fill="url(#bg)"/>
+      <path d="M47 47 C33 47 21 40 15 23 C14 20 17 19 19 21 C27 31 37 35 50 36 Z" fill="url(#horn)"/>
+      <path d="M81 47 C95 47 107 40 113 23 C114 20 111 19 109 21 C101 31 91 35 78 36 Z" fill="url(#horn)"/>
+      <path d="M44 50 C34 48 25 51 20 57 C27 62 37 63 46 60 Z" fill="#0F0F10"/>
+      <path d="M84 50 C94 48 103 51 108 57 C101 62 91 63 82 60 Z" fill="#0F0F10"/>
+      <path d="M41 39 C54 32 74 32 87 39 C91 52 89 66 84 79 C80 91 77 101 72 106 C68 109 60 109 56 106 C51 101 48 91 44 79 C39 66 37 52 41 39 Z" fill="#0F0F10"/>
+      <path d="M47 63 C51 61 56 62 59 66 C55 67 50 66 47 63 Z" fill="#FF5A5F"/>
+      <path d="M81 63 C77 61 72 62 69 66 C73 67 78 66 81 63 Z" fill="#FF5A5F"/>
+      <ellipse cx="64" cy="99" rx="13" ry="8.5" fill="#26262A"/>
+    </svg>
+    <h1>BlockBull — Privacy Policy<br>Política de privacidad</h1>
+  </header>
+  <p class="date">Last updated: 3 December 2026 · Última actualización: 3 de diciembre de 2026</p>
+  <nav><a href="#en">English</a><a href="#es">Español</a></nav>
+
+  <section id="en" lang="en">
+    <h2>English</h2>
+    <p class="lead"><strong>BlockBull collects no data.</strong> It has no accounts, no analytics, no tracking and no servers of its own.</p>
+    <p>BlockBull is a browser extension that removes ads from Twitch streams and claims Twitch drops for you. It is not affiliated with, endorsed by or sponsored by Twitch.</p>
+
+    <h3>What stays on your device</h3>
+    <p>Your settings (ad blocking on/off, drop claiming on/off, check interval) and two counters (ads skipped, drops claimed) are saved in the browser's extension storage (<code>chrome.storage.local</code>) on your computer. They never leave your device. Uninstalling the extension deletes them.</p>
+
+    <h3>Network requests</h3>
+    <p>BlockBull only talks to Twitch's own servers, and only while you use twitch.tv:</p>
+    <ul>
+      <li><code>gql.twitch.tv</code>: to ask for an ad-free version of the stream you are watching. These requests are anonymous. They send no cookies and no login token.</li>
+      <li><code>usher.ttvnw.net</code>, <code>*.ttvnw.net</code>, <code>*.live-video.net</code>: Twitch's video servers, to load that ad-free version.</li>
+      <li><code>www.twitch.tv/drops/inventory</code>: your drops inventory, opened in a muted background tab to press the "Claim" buttons, exactly as you would by hand.</li>
+    </ul>
+    <p>Nothing is sent to the developer or to any third party.</p>
+
+    <h3>Your Twitch account</h3>
+    <p>BlockBull never reads, stores or sends your password, cookies or login token. Drops are claimed by pressing the buttons on Twitch's own page, inside your normal browser session.</p>
+
+    <h3>Permissions</h3>
+    <ul>
+      <li><code>storage</code>: saves your settings and counters on your device.</li>
+      <li><code>alarms</code>: checks for claimable drops every few minutes.</li>
+      <li>Access to <code>https://www.twitch.tv/*</code>: needed to remove ads from the Twitch player and to claim drops on Twitch.</li>
+    </ul>
+
+    <h3>Children</h3>
+    <p>BlockBull is not directed at children and collects no data from anyone.</p>
+
+    <h3>Changes</h3>
+    <p>If this policy changes, the new version will be published at this same address with a new date.</p>
+
+    <h3>Contact</h3>
+    <p>Use the developer email shown on BlockBull's page in the Chrome Web Store.</p>
+  </section>
+
+  <section id="es" lang="es">
+    <h2>Español</h2>
+    <p class="lead"><strong>BlockBull no recoge ningún dato.</strong> No tiene cuentas, ni analíticas, ni rastreo, ni servidores propios.</p>
+    <p>BlockBull es una extensión del navegador que quita los anuncios de los directos de Twitch y reclama tus drops de Twitch. No tiene relación con Twitch, ni está respaldada ni patrocinada por Twitch.</p>
+
+    <h3>Lo que se queda en tu dispositivo</h3>
+    <p>Tus ajustes (quitar anuncios sí/no, reclamar drops sí/no, cada cuántos minutos) y dos contadores (anuncios evitados, drops reclamados) se guardan en el almacenamiento de extensiones del navegador (<code>chrome.storage.local</code>), en tu ordenador. Nunca salen de tu dispositivo. Al desinstalar la extensión se borran.</p>
+
+    <h3>Conexiones</h3>
+    <p>BlockBull solo se comunica con los servidores de Twitch, y solo mientras usas twitch.tv:</p>
+    <ul>
+      <li><code>gql.twitch.tv</code>: para pedir una versión sin anuncios del directo que estás viendo. Estas peticiones son anónimas: no envían cookies ni tu token de sesión.</li>
+      <li><code>usher.ttvnw.net</code>, <code>*.ttvnw.net</code>, <code>*.live-video.net</code>: los servidores de vídeo de Twitch, para cargar esa versión sin anuncios.</li>
+      <li><code>www.twitch.tv/drops/inventory</code>: tu inventario de drops, que se abre en una pestaña silenciada de fondo para pulsar los botones "Reclamar", igual que harías tú a mano.</li>
+    </ul>
+    <p>No se envía nada al desarrollador ni a terceros.</p>
+
+    <h3>Tu cuenta de Twitch</h3>
+    <p>BlockBull nunca lee, guarda ni envía tu contraseña, tus cookies ni tu token de sesión. Los drops se reclaman pulsando los botones de la propia página de Twitch, dentro de tu sesión normal del navegador.</p>
+
+    <h3>Permisos</h3>
+    <ul>
+      <li><code>storage</code>: guarda tus ajustes y contadores en tu dispositivo.</li>
+      <li><code>alarms</code>: revisa cada pocos minutos si hay drops para reclamar.</li>
+      <li>Acceso a <code>https://www.twitch.tv/*</code>: necesario para quitar los anuncios del reproductor de Twitch y reclamar los drops en Twitch.</li>
+    </ul>
+
+    <h3>Menores</h3>
+    <p>BlockBull no está dirigida a menores y no recoge datos de nadie.</p>
+
+    <h3>Cambios</h3>
+    <p>Si esta política cambia, la nueva versión se publicará en esta misma dirección con una fecha nueva.</p>
+
+    <h3>Contacto</h3>
+    <p>Usa el correo del desarrollador que aparece en la página de BlockBull en la Chrome Web Store.</p>
+  </section>
+</main>
+</body>
+</html>

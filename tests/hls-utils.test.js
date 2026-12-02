@@ -74,8 +74,9 @@ test('parseMaster resolves relative URIs and ignores junk', () => {
 
 test('pickVariant keeps the same quality when possible', () => {
   const v = H.parseMaster(MASTER, 'https://u.example/');
-  assert.equal(H.pickVariant(v, { height: 720, fps: 60 }).video, '720p60');
-  assert.equal(H.pickVariant(v, { height: 900, fps: 60 }).video, 'chunked');
+  assert.equal(H.pickVariant(v, { height: 720, fps: 60, family: 'avc' }).video, '720p60');
+  assert.equal(H.pickVariant(v, { height: 900, fps: 60, family: 'avc' }).video, 'chunked');
+  assert.equal(H.pickVariant(v, { height: 720, fps: 60, family: '' }), null); // unknown format: no swap
   assert.equal(H.pickVariant(v, { height: 0, fps: 0, video: 'audio_only' }).video, 'audio_only');
   assert.equal(H.pickVariant([], { height: 720 }), null);
 });

@@ -1,0 +1,59 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<!-- Store screenshot 1280x800. ?lang=es for the Spanish version. -->
+<link rel="stylesheet" href="../../popup/popup.css">
+<style>
+  html, body { margin: 0; width: 1280px; height: 800px; }
+  body.stage {
+    width: 1280px; height: 800px; padding: 0; display: grid; grid-template-columns: 1fr 420px;
+    align-items: center; gap: 72px; padding: 0 110px; box-sizing: border-box;
+    background: radial-gradient(1200px 700px at 15% 20%, #3a0d16 0%, #0e0e10 60%);
+    font-family: system-ui, "Segoe UI", sans-serif; color: #efeff1;
+  }
+  .brand { display: flex; align-items: center; gap: 22px; margin-bottom: 34px; }
+  .brand img { width: 104px; height: 104px; }
+  .brand span { font-size: 64px; font-weight: 800; letter-spacing: -1px; }
+  h2 { font-size: 46px; line-height: 1.12; margin: 0 0 26px; font-weight: 750; letter-spacing: -0.5px; }
+  ul { list-style: none; padding: 0; margin: 0; font-size: 24px; line-height: 1.5; color: #d3d3da; }
+  li { padding-left: 34px; position: relative; margin-bottom: 10px; }
+  li::before { content: ""; position: absolute; left: 0; top: 12px; width: 14px; height: 14px; border-radius: 4px; background: #E0313F; }
+  .note { margin-top: 30px; font-size: 16px; color: #8b8b95; }
+  .popup {
+    width: 300px; padding: 14px; background: var(--bg); border: 1px solid #2f2f35; border-radius: 12px;
+    box-shadow: 0 30px 80px rgba(0,0,0,.6); transform: scale(1.35); transform-origin: center; font-size: 13px;
+  }
+  .popup header img { width: 32px; height: 32px; }
+  input[type=checkbox] { accent-color: #9147ff; }
+</style>
+</head>
+<body class="stage">
+  <section>
+    <div class="brand"><img src="../logo.svg" alt=""><span>BlockBull</span></div>
+    <h2 data-t="title"></h2>
+    <ul><li data-t="b1"></li><li data-t="b2"></li><li data-t="b3"></li></ul>
+    <p class="note" data-t="note"></p>
+  </section>
+  <div class="popup">
+    <header><img src="../logo.svg" alt=""><h1>BlockBull</h1></header>
+    <label class="row"><span><b data-t="ads"></b><small data-t="adsHint"></small></span><input type="checkbox" checked></label>
+    <label class="row"><span><b data-t="drops"></b><small data-t="dropsHint"></small></span><input type="checkbox" checked></label>
+    <label class="row"><span><b data-t="every"></b></span><select><option>15 min</option></select></label>
+    <div class="stats">
+      <div><strong>128</strong><small data-t="statAds"></small></div>
+      <div><strong>9</strong><small data-t="statDrops"></small></div>
+    </div>
+    <div class="actions"><button data-t="check"></button><button class="ghost" data-t="reset"></button></div>
+    <p class="foot" data-t="unofficial"></p>
+  </div>
+<script>
+  var T = {
+    en: { title: 'Twitch without ads.<br>Drops claimed for you.', b1: 'Ad breaks swapped for the ad-free stream', b2: 'Keeps your quality, up to 1440p', b3: 'Auto-claims drops while you watch', note: 'Runs in your browser. No accounts, no tracking, no data collected.', ads: 'Block ads', adsHint: 'Swaps ad breaks for the ad-free stream', drops: 'Auto-claim drops', dropsHint: 'While a Twitch channel is open', every: 'Check drops every', statAds: 'ads skipped', statDrops: 'drops claimed', check: 'Claim drops now', reset: 'Reset', unofficial: 'Unofficial. Not affiliated with Twitch.' },
+    es: { title: 'Twitch sin anuncios.<br>Tus drops, reclamados solos.', b1: 'Cambia el anuncio por el directo sin anuncios', b2: 'Mantiene tu calidad, hasta 1440p', b3: 'Reclama los drops mientras ves', note: 'Funciona en tu navegador. Sin cuentas, sin rastreo, sin recoger datos.', ads: 'Quitar anuncios', adsHint: 'Cambia el anuncio por el directo sin anuncios', drops: 'Reclamar drops automáticamente', dropsHint: 'Mientras tengas un canal de Twitch abierto', every: 'Revisar drops cada', statAds: 'anuncios evitados', statDrops: 'drops reclamados', check: 'Reclamar drops ahora', reset: 'Poner a cero', unofficial: 'No oficial. Sin relación con Twitch.' }
+  };
+  var lang = new URLSearchParams(location.search).get('lang') === 'es' ? 'es' : 'en';
+  document.querySelectorAll('[data-t]').forEach(function (el) {
+    var v = T[lang][el.getAttribute('data-t')];
+    if (el.tagName === 'H2') el.innerHTML = v; else el.textContent = v;
+  });
+</script>
+</body></html>
