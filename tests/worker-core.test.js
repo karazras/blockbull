@@ -1,0 +1,167 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const H = require('../src/hls-utils.js')();
+const workerMain = require('../src/worker-core.js');
+
+const USHER = 'https://usher.ttvnw.net/api/channel/hls/somechannel.m3u8?token=orig&sig=origsig&allow_source=true';
+const masterFor = (id) => [
+  '#EXTM3U',
+  '#EXT-X-STREAM-INF:BANDWIDTH=6000000,RESOLUTION=1920x1080,VIDEO="chunked",FRAME-RATE=60.000',
+  `https://weaver.hls.ttvnw.net/${id}-1080.m3u8`,
+  '#EXT-X-STREAM-INF:BANDWIDTH=3000000,RESOLUTION=1280x720,VIDEO="720p60",FRAME-RATE=60.000',
+  `https://weaver.hls.ttvnw.net/${id}-720.m3u8`
+].join('\n');
+const CLEAN = (tag) => `#EXTM3U\n#EXT-X-MEDIA-SEQUENCE:5\n#EXTINF:2.000,live\nhttps://edge.example/${tag}.ts\n`;
+const ADS = '#EXTM3U\n#EXT-X-MEDIA-SEQUENCE:9\n#EXT-X-DATERANGE:ID="stitched-ad-x",CLASS="twitch-stitched-ad"\n' +
+  '#EXTINF:2.000,Amazon\nhttps://ads.example/a.ts\n#EXTINF:2.000,live\nhttps://edge.example/live9.ts\n';
+
+// Fake worker scope: routes URLs to canned answers and records every request.
+function makeScope(routes) {
+  const calls = [];
+  const posted = [];
+  class FakeBC {
+    constructor() { FakeBC.last = this; }
+    postMessage(m) { posted.push(m); }
+  }
+  const scope = {
+    BroadcastChannel: FakeBC,
+    fetch: async (input, opts) => {
+      const url = typeof input === 'string' ? input : input.url;
+      calls.push({ url, opts });
+      for (const [match, reply] of routes) {
+        if (url.startsWith(match)) {
+          const r = typeof reply === 'function' ? reply(url, opts) : reply;
+          return new Response(r.body, { status: r.status || 200 });
+        }
+      }
+      return new Response('not found', { status: 404 });
+    }
+  };
+  return { scope, calls, posted, FakeBC };
+}
+
+function tokenReply(_url, opts) {
+  const { variables } = JSON.parse(opts.body);
+  return { body: JSON.stringify({ data: { streamPlaybackAccessToken: { value: `tok-${variables.playerType}`, signature: 's' } } }) };
+}
+
+const INIT = { ads: true, tabId: 'tab1', channelName: 'tsb-test' };
+
+test('clean playlists pass through untouched', async () => {
+  const { scope, calls } = makeScope([
+    ['https://usher.ttvnw.net/', { body: masterFor('orig') }],
+    ['https://weaver.hls.ttvnw.net/orig-720', { body: CLEAN('a') }]
+  ]);
+  workerMain(INIT, H, scope);
+  await (await scope.fetch(USHER)).text();
+  const out = await (await scope.fetch('https://weaver.hls.ttvnw.net/orig-720.m3u8')).text();
+  assert.equal(out, CLEAN('a'));
+  assert.equal(calls.some((c) => c.url.includes('gql.twitch.tv')), false);
+});
+
+test('ad playlist is swapped for an ad-free backup of the same quality', async () => {
+  const { scope, calls, posted } = makeScope([
+    ['https://gql.twitch.tv/gql', tokenReply],
+    ['https://usher.ttvnw.net/', (url) => ({ body: url.includes('tok-embed') ? masterFor('embed') : masterFor('orig') })],
+    ['https://weaver.hls.ttvnw.net/orig-720', { body: ADS }],
+    ['https://weaver.hls.ttvnw.net/embed-720', { body: CLEAN('backup') }]
+  ]);
+  workerMain(INIT, H, scope);
+  await (await scope.fetch(USHER)).text();
+  const out = await (await scope.fetch('https://weaver.hls.ttvnw.net/orig-720.m3u8')).text();
+  assert.match(out, /backup\.ts/);
+  assert.equal(H.hasAd(out), false);
+  const gql = calls.find((c) => c.url.includes('gql.twitch.tv'));
+  assert.equal(gql.opts.credentials, 'omit');
+  assert.equal(gql.opts.headers.Authorization, undefined);
+  assert.deepEqual(posted.map((p) => p.type), ['ad-start']);
+});
+
+test('if every backup has ads, ad segments are stripped', async () => {
+  const { scope } = makeScope([
+    ['https://gql.twitch.tv/gql', tokenReply],
+    ['https://usher.ttvnw.net/', { body: masterFor('x') }],
+    ['https://weaver.hls.ttvnw.net/x-720', { body: ADS }]
+  ]);
+  workerMain(INIT, H, scope);
+  await (await scope.fetch(USHER)).text();
+  const out = await (await scope.fetch('https://weaver.hls.ttvnw.net/x-720.m3u8')).text();
+  assert.equal(out.includes('ads.example'), false);
+  assert.match(out, /live9\.ts/);
+});
+
+test('turning ads off from the page disables filtering', async () => {
+  const { scope, FakeBC } = makeScope([
+    ['https://usher.ttvnw.net/', { body: masterFor('orig') }],
+    ['https://weaver.hls.ttvnw.net/orig-720', { body: ADS }]
+  ]);
+  workerMain(INIT, H, scope);
+  FakeBC.last.onmessage({ data: { type: 'cfg', tabId: 'other-tab', ads: false } });
+  await (await scope.fetch(USHER)).text();
+  FakeBC.last.onmessage({ data: { type: 'cfg', tabId: 'tab1', ads: false } });
+  const out = await (await scope.fetch('https://weaver.hls.ttvnw.net/orig-720.m3u8')).text();
+  assert.equal(out, ADS);
+});
+
+test('look-alike hosts and odd channel names are ignored', async () => {
+  const { scope, calls } = makeScope([['https://', { body: masterFor('z') }]]);
+  workerMain(INIT, H, scope);
+  await scope.fetch('https://usher.ttvnw.net.evil.example/api/channel/hls/a.m3u8');
+  await scope.fetch('https://usher.ttvnw.net/api/channel/hls/bad%2Fname.m3u8');
+  await scope.fetch('https://weaver.hls.ttvnw.net/z-720.m3u8');
+  assert.equal(calls.length, 3);
+  assert.equal(calls.some((c) => c.url.includes('gql')), false);
+});
+
+test('current Twitch v2 usher path is recognised, also with Request input', async () => {
+  const V2 = 'https://usher.ttvnw.net/api/v2/channel/hls/somechannel.m3u8?token=t&sig=s';
+  const { scope } = makeScope([
+    ['https://gql.twitch.tv/gql', tokenReply],
+    ['https://usher.ttvnw.net/', (url) => ({ body: url.includes('tok-embed') ? masterFor('embed') : masterFor('orig') })],
+    ['https://weaver.hls.ttvnw.net/orig-1080', { body: ADS }],
+    ['https://weaver.hls.ttvnw.net/embed-1080', { body: CLEAN('v2backup') }]
+  ]);
+  const hook = workerMain(INIT, H, scope);
+  await (await scope.fetch(new Request(V2))).text();
+  assert.equal(hook.media.size, 2);
+  const out = await (await scope.fetch(new Request('https://weaver.hls.ttvnw.net/orig-1080.m3u8'))).text();
+  assert.match(out, /v2backup\.ts/);
+});
+
+test('backup playlists from unknown hosts are refused', async () => {
+  const evilMaster = '#EXTM3U\n#EXT-X-STREAM-INF:RESOLUTION=1280x720,FRAME-RATE=60.000\nhttps://evil.example/x.m3u8\n';
+  const { scope, calls } = makeScope([
+    ['https://gql.twitch.tv/gql', tokenReply],
+    ['https://usher.ttvnw.net/', (url) => ({ body: url.includes('tok-') ? evilMaster : masterFor('orig') })],
+    ['https://weaver.hls.ttvnw.net/orig-720', { body: ADS }]
+  ]);
+  workerMain(INIT, H, scope);
+  await (await scope.fetch(USHER)).text();
+  await (await scope.fetch('https://weaver.hls.ttvnw.net/orig-720.m3u8')).text();
+  assert.equal(calls.some((c) => c.url.startsWith('https://evil.example')), false);
+});
+
+test('a window that is only ads is left as is instead of emptied', async () => {
+  const ONLY_ADS = '#EXTM3U\n#EXT-X-MEDIA-SEQUENCE:1\n#EXT-X-DATERANGE:ID="stitched-ad-y",CLASS="twitch-stitched-ad"\n' +
+    '#EXTINF:2.000,Amazon\nhttps://ads.example/a.ts\n';
+  const { scope } = makeScope([
+    ['https://gql.twitch.tv/gql', { body: '{"data":{}}' }],
+    ['https://usher.ttvnw.net/', { body: masterFor('o') }],
+    ['https://weaver.hls.ttvnw.net/o-720', { body: ONLY_ADS }]
+  ]);
+  workerMain(INIT, H, scope);
+  await (await scope.fetch(USHER)).text();
+  const out = await (await scope.fetch('https://weaver.hls.ttvnw.net/o-720.m3u8')).text();
+  assert.equal(out, ONLY_ADS);
+});
+
+test('the word "stitched" outside an ad tag does not count as an ad', () => {
+  assert.equal(H.hasAd('#EXTM3U\n#EXT-X-TWITCH-INFO:NOTE="stitched"\n#EXTINF:2.000,live\nseg.ts\n'), false);
+});
+
+test('hook installs only once per worker', () => {
+  const { scope } = makeScope([]);
+  assert.ok(workerMain(INIT, H, scope));
+  assert.equal(workerMain(INIT, H, scope), null);
+});

@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Twitch Soberano</title>
+<link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header>
+    <img src="../icons/icon48.png" alt="" width="28" height="28">
+    <h1>Twitch Soberano</h1>
+  </header>
+
+  <label class="row">
+    <span><b>Quitar anuncios</b><small>Mismo método que la app del móvil</small></span>
+    <input type="checkbox" id="ads">
+  </label>
+
+  <label class="row">
+    <span><b>Reclamar drops solo</b><small>Mientras ves un directo</small></span>
+    <input type="checkbox" id="drops">
+  </label>
+
+  <label class="row">
+    <span><b>Revisar drops cada</b></span>
+    <select id="interval"></select>
+  </label>
+
+  <div class="stats">
+    <div><strong id="nAds">0</strong><small>anuncios evitados</small></div>
+    <div><strong id="nDrops">0</strong><small>drops reclamados</small></div>
+  </div>
+
+  <div class="actions">
+    <button id="checkNow">Reclamar drops ahora</button>
+    <button id="reset" class="ghost">Poner a cero</button>
+  </div>
+  <p id="status" role="status"></p>
+
+  <script src="../src/settings.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>

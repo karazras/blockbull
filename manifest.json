@@ -1,0 +1,32 @@
+{
+  "manifest_version": 3,
+  "name": "Twitch Soberano",
+  "version": "1.0.0",
+  "description": "Quita los anuncios de Twitch (mismo método que la app Twitch Soberano) y reclama tus drops automáticamente.",
+  "minimum_chrome_version": "111",
+  "permissions": ["storage", "alarms"],
+  "host_permissions": ["https://www.twitch.tv/*"],
+  "background": { "service_worker": "src/background.js" },
+  "content_scripts": [
+    {
+      "matches": ["https://www.twitch.tv/*"],
+      "js": ["src/hls-utils.js", "src/worker-core.js", "src/main-world.js"],
+      "run_at": "document_start",
+      "world": "MAIN"
+    },
+    {
+      "matches": ["https://www.twitch.tv/*"],
+      "js": ["src/settings.js", "src/bridge.js", "src/drops.js"],
+      "run_at": "document_start"
+    }
+  ],
+  "action": {
+    "default_title": "Twitch Soberano",
+    "default_popup": "popup/popup.html",
+    "default_icon": { "16": "icons/icon16.png", "48": "icons/icon48.png", "128": "icons/icon128.png" }
+  },
+  "icons": { "16": "icons/icon16.png", "48": "icons/icon48.png", "128": "icons/icon128.png" },
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'none'"
+  }
+}
