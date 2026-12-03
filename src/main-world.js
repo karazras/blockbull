@@ -61,6 +61,40 @@
     }
   }
 
+  // Client-side ads can also be requested by the page itself: fail those requests like a network
+  // block would (Twitch then skips the ad). Only the two ad servers are touched.
+  var H = null;
+  try { H = factory(); } catch (e) { H = null; }
+  function blockedAdUrl(input) {
+    if (!cfg.ads || !H) return false;
+    var u = typeof input === 'string' ? input : (input && input.url) || String(input);
+    return H.isAdServerUrl(new URL(u, location.href).href);
+  }
+  var origFetch = window.fetch;
+  if (typeof origFetch === 'function') {
+    window.fetch = function (input, init) {
+      try { if (blockedAdUrl(input)) return Promise.reject(new TypeError('Failed to fetch')); } catch (e) { /* fall through */ }
+      return origFetch.apply(this, arguments);
+    };
+  }
+  var XHR = window.XMLHttpRequest && window.XMLHttpRequest.prototype;
+  if (XHR && typeof XHR.open === 'function' && typeof XHR.send === 'function') {
+    var origOpen = XHR.open, origSend = XHR.send;
+    var blockedXhr = new WeakSet();
+    XHR.open = function (method, url) {
+      try { if (blockedAdUrl(url)) blockedXhr.add(this); else blockedXhr.delete(this); } catch (e) { /* ignore */ }
+      return origOpen.apply(this, arguments);
+    };
+    XHR.send = function () {
+      if (!blockedXhr.has(this)) return origSend.apply(this, arguments);
+      var x = this;
+      setTimeout(function () {
+        x.dispatchEvent(new ProgressEvent('error'));
+        x.dispatchEvent(new ProgressEvent('loadend'));
+      }, 0);
+    };
+  }
+
   var OrigWorker = window.Worker;
   if (typeof OrigWorker !== 'function') return;
 

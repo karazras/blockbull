@@ -24,7 +24,7 @@ Sube `dist/blockbull-<versión>.zip` (lo crea `.\scripts\package.ps1`).
 ```
 BlockBull makes watching Twitch better:
 
-• No ads: when an ad break starts, BlockBull switches the player to an ad-free version of the same stream. If none is available, it skips the ad segments instead.
+• No ads: when an ad break starts, BlockBull switches the player to an ad-free version of the same stream. If none is available, it skips the ad segments instead. Ads that Twitch shows on top of the stream are stopped too.
 • Keeps your quality: it only switches to a stream in the same video format, so 1080p and 1440p keep working.
 • Drops claimed for you: while a Twitch channel is open, BlockBull checks your drops inventory every few minutes (5–60, you choose) in a muted background tab and presses "Claim" for you.
 • Simple panel: turn each feature on or off, see how many ads were skipped and drops claimed, or claim right now.
@@ -46,7 +46,7 @@ BlockBull is an independent project. It is not affiliated with, endorsed by or s
 ```
 BlockBull mejora la experiencia de ver Twitch:
 
-• Sin anuncios: cuando empieza una pausa publicitaria, BlockBull cambia el reproductor a una versión del mismo directo sin anuncios. Si no la hay, se salta los trozos del anuncio.
+• Sin anuncios: cuando empieza una pausa publicitaria, BlockBull cambia el reproductor a una versión del mismo directo sin anuncios. Si no la hay, se salta los trozos del anuncio. También frena los anuncios que Twitch pone por encima del directo.
 • Mantiene tu calidad: solo cambia a una versión con el mismo formato de vídeo, así que 1080p y 1440p siguen funcionando.
 • Drops reclamados solos: mientras tengas un canal de Twitch abierto, BlockBull revisa tu inventario de drops cada pocos minutos (de 5 a 60, tú eliges) en una pestaña silenciada de fondo y pulsa "Reclamar" por ti.
 • Panel sencillo: activa o desactiva cada función, mira cuántos anuncios se han evitado y cuántos drops se han reclamado, o reclama al momento.
