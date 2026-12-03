@@ -3,10 +3,10 @@
     "message": "BlockBull"
   },
   "extDesc": {
-    "message": "Watch Twitch without ads and claim your drops automatically. Runs locally, collects no data. Not affiliated with Twitch."
+    "message": "Blocks ads and trackers on every website, removes Twitch ads and claims your drops. Runs locally, collects no data."
   },
   "popupAds": {
-    "message": "Block ads"
+    "message": "Block Twitch ads"
   },
   "popupAdsHint": {
     "message": "Swaps ad breaks for the ad-free stream"
@@ -24,7 +24,7 @@
     "message": "min"
   },
   "statAds": {
-    "message": "ads skipped"
+    "message": "Twitch ads skipped"
   },
   "statDrops": {
     "message": "drops claimed"
@@ -63,6 +63,30 @@
     "message": "Blocking off. Reload Twitch if an ad was already playing."
   },
   "unofficial": {
-    "message": "Unofficial. Not affiliated with Twitch."
+    "message": "Unofficial. Not affiliated with Twitch. Uses EasyList filter lists (GPLv3 / CC BY-SA)."
+  },
+  "popupWeb": {
+    "message": "Block ads on all websites"
+  },
+  "popupWebHint": {
+    "message": "EasyList, EasyList Spanish and EasyPrivacy lists"
+  },
+  "popupSite": {
+    "message": "On for this site"
+  },
+  "popupSiteTwitch": {
+    "message": "Twitch uses its own filter (above)"
+  },
+  "msgSiteOn": {
+    "message": "Turned on for this site. Reloading…"
+  },
+  "msgSiteOff": {
+    "message": "Turned off for this site. Reloading…"
+  },
+  "msgWebOn": {
+    "message": "Blocking on all websites is on."
+  },
+  "msgWebOff": {
+    "message": "Blocking on all websites is off. Reload open pages."
   }
 }

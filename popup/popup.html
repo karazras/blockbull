@@ -17,6 +17,16 @@
   </label>
 
   <label class="row">
+    <span><b data-i18n="popupWeb"></b><small data-i18n="popupWebHint"></small></span>
+    <input type="checkbox" id="web">
+  </label>
+
+  <label class="row" id="siteRow" hidden>
+    <span><b data-i18n="popupSite"></b><small id="siteHost"></small></span>
+    <input type="checkbox" id="site">
+  </label>
+
+  <label class="row">
     <span><b data-i18n="popupDrops"></b><small data-i18n="popupDropsHint"></small></span>
     <input type="checkbox" id="drops">
   </label>
@@ -39,6 +49,7 @@
   <p class="foot" data-i18n="unofficial"></p>
 
   <script src="../src/settings.js"></script>
+  <script src="../src/web-rules.js"></script>
   <script src="popup.js"></script>
 </body>
 </html>

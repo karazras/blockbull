@@ -8,6 +8,7 @@
   --accent-hover: #772ce8;
 }
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 body {
   margin: 0;
   width: 300px;
@@ -24,6 +25,7 @@ h1 { font-size: 16px; margin: 0; }
   background: var(--panel); border: 1px solid var(--line); border-radius: 8px; cursor: pointer;
 }
 .row small, .stats small { display: block; color: var(--muted); font-size: 11px; }
+input[type="checkbox"]:disabled { opacity: .5; cursor: default; }
 input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--accent); cursor: pointer; }
 select {
   background: var(--bg); color: var(--text); border: 1px solid var(--line);

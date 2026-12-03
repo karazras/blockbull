@@ -1,0 +1,79 @@
+/*
+ * Content script on every website (not Twitch). Hides ad boxes left behind by blocked requests.
+ * 1. Asks the service worker for this site's hiding CSS (the worker injects it, user origin).
+ * 2. Sends the class and id names present in the page, so the worker can add the generic
+ *    rules that can match them (same idea as uBlock Origin's generic cosmetic filtering).
+ * Only names are sent, inside the extension; nothing leaves the browser.
+ */
+(function () {
+  'use strict';
+  if (window.__bbCosmetic) return;
+  window.__bbCosmetic = true;
+
+  var NAME_RE = /^-?[A-Za-z_][A-Za-z0-9_-]*$/;
+  var MAX_SEEN = 20000;      // stop collecting on endless pages
+  var BATCH = 2000;
+  var seen = new Set();
+  var pending = [];
+  var queue = [];
+  var timer = 0;
+  var off = false;
+
+  function send(msg) {
+    try { return chrome.runtime.sendMessage(msg).catch(function () { off = true; }); }
+    catch (e) { off = true; return Promise.resolve(null); } // extension reloaded: go quiet
+  }
+
+  function add(token) {
+    if (seen.size >= MAX_SEEN || seen.has(token)) return;
+    seen.add(token);
+    pending.push(token);
+  }
+
+  function scanElement(el) {
+    var id = el.id;
+    if (typeof id === 'string' && id && NAME_RE.test(id)) add('#' + id);
+    var cl = el.classList;
+    if (cl) for (var i = 0; i < cl.length; i++) if (NAME_RE.test(cl[i])) add('.' + cl[i]);
+  }
+
+  function scan(node) {
+    if (!node || node.nodeType !== 1) return;
+    scanElement(node);
+    var list = node.querySelectorAll('[id],[class]');
+    for (var i = 0; i < list.length; i++) scanElement(list[i]);
+  }
+
+  function tick() {
+    timer = 0;
+    if (off) return;
+    var nodes = queue.splice(0, queue.length);
+    for (var i = 0; i < nodes.length && seen.size < MAX_SEEN; i++) scan(nodes[i]);
+    while (pending.length) send({ type: 'css-tokens', tokens: pending.splice(0, BATCH) });
+  }
+
+  function later(node) {
+    if (off || seen.size >= MAX_SEEN) return;
+    queue.push(node);
+    if (!timer) timer = setTimeout(tick, 120);
+  }
+
+  function start() {
+    later(document.documentElement);
+    new MutationObserver(function (records) {
+      if (off || seen.size >= MAX_SEEN) return;
+      for (var i = 0; i < records.length; i++) {
+        var added = records[i].addedNodes;
+        for (var j = 0; j < added.length; j++) if (added[j].nodeType === 1) later(added[j]);
+      }
+    }).observe(document.documentElement, { childList: true, subtree: true });
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', function () { later(document.documentElement); }, { once: true });
+    }
+  }
+
+  send({ type: 'css-host' }).then(function (r) {
+    if (!r || r.off) { off = true; return; }
+    if (document.documentElement) start();
+  });
+})();
