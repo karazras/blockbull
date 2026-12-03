@@ -11,11 +11,12 @@ if ($LASTEXITCODE -ne 0) { throw 'Tests failed: not packaging.' }
 
 $manifest = Get-Content manifest.json -Raw -Encoding UTF8 | ConvertFrom-Json
 $version = $manifest.version
-$include = @('manifest.json', '_locales', 'src', 'popup', 'icons')
+$include = @('manifest.json', 'LICENSE', '_locales', 'src', 'popup', 'icons', 'rules')
 
 # 2. Safety scan: nothing personal or secret may ship
 $files = foreach ($p in $include) { Get-ChildItem $p -Recurse -File -ErrorAction Stop }
-$text = $files | Where-Object { $_.Extension -in '.js', '.json', '.html', '.css' }
+# rules/ holds the generated filter lists (third-party URLs like "?apikey="): only our own code is scanned
+$text = $files | Where-Object { $_.Extension -in '.js', '.json', '.html', '.css' -and $_.FullName -notlike (Join-Path $root 'rules\*') }
 $bad = $text | Select-String -Pattern '(?i)(C:\\Users\\|@gmail\.|password\s*[:=]|api[_-]?key|secret\s*[:=]|Bearer |auth-token|console\.(log|debug))'
 if ($bad) { $bad | ForEach-Object { Write-Host "$($_.Path):$($_.LineNumber): $($_.Line.Trim())" }; throw 'Blocked: personal data, secret or debug log found.' }
 
