@@ -3,10 +3,10 @@
     "message": "BlockBull"
   },
   "extDesc": {
-    "message": "Mira Twitch sin anuncios y reclama tus drops automáticamente. Funciona en local y no recoge datos. Sin relación con Twitch."
+    "message": "Bloquea anuncios y rastreadores en todas las webs, quita los de Twitch y reclama tus drops. Todo en local, sin recoger datos."
   },
   "popupAds": {
-    "message": "Quitar anuncios"
+    "message": "Quitar anuncios de Twitch"
   },
   "popupAdsHint": {
     "message": "Cambia el anuncio por el directo sin anuncios"
@@ -24,7 +24,7 @@
     "message": "min"
   },
   "statAds": {
-    "message": "anuncios evitados"
+    "message": "anuncios de Twitch evitados"
   },
   "statDrops": {
     "message": "drops reclamados"
@@ -63,6 +63,30 @@
     "message": "Bloqueo desactivado. Recarga Twitch si ya había un anuncio."
   },
   "unofficial": {
-    "message": "No oficial. Sin relación con Twitch."
+    "message": "No oficial. Sin relación con Twitch. Usa listas de EasyList (GPLv3 / CC BY-SA)."
+  },
+  "popupWeb": {
+    "message": "Bloquear anuncios en todas las webs"
+  },
+  "popupWebHint": {
+    "message": "Listas EasyList, EasyList Spanish y EasyPrivacy"
+  },
+  "popupSite": {
+    "message": "Activo en esta web"
+  },
+  "popupSiteTwitch": {
+    "message": "Twitch usa su propio filtro (arriba)"
+  },
+  "msgSiteOn": {
+    "message": "Activado en esta web. Recargando…"
+  },
+  "msgSiteOff": {
+    "message": "Desactivado en esta web. Recargando…"
+  },
+  "msgWebOn": {
+    "message": "Bloqueo en todas las webs activado."
+  },
+  "msgWebOff": {
+    "message": "Bloqueo en todas las webs desactivado. Recarga las páginas abiertas."
   }
 }

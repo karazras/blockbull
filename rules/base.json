@@ -1,0 +1,8 @@
+[
+  {
+    "id": 1,
+    "priority": 1000,
+    "action": { "type": "allowAllRequests" },
+    "condition": { "requestDomains": ["twitch.tv"], "resourceTypes": ["main_frame", "sub_frame"] }
+  }
+]

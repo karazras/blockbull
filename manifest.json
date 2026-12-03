@@ -2,32 +2,96 @@
   "manifest_version": 3,
   "name": "__MSG_extName__",
   "short_name": "BlockBull",
-  "version": "1.1.2",
+  "version": "1.2.0",
   "description": "__MSG_extDesc__",
   "default_locale": "en",
-  "minimum_chrome_version": "111",
-  "permissions": ["storage", "alarms"],
-  "host_permissions": ["https://www.twitch.tv/*"],
-  "background": { "service_worker": "src/background.js" },
+  "minimum_chrome_version": "121",
+  "permissions": [
+    "storage",
+    "alarms",
+    "declarativeNetRequest",
+    "scripting"
+  ],
+  "host_permissions": [
+    "http://*/*",
+    "https://*/*"
+  ],
+  "background": {
+    "service_worker": "src/background.js"
+  },
+  "declarative_net_request": {
+    "rule_resources": [
+      {
+        "id": "base",
+        "enabled": true,
+        "path": "rules/base.json"
+      },
+      {
+        "id": "ads",
+        "enabled": true,
+        "path": "rules/ads.json"
+      },
+      {
+        "id": "privacy",
+        "enabled": true,
+        "path": "rules/privacy.json"
+      }
+    ]
+  },
   "content_scripts": [
     {
-      "matches": ["https://www.twitch.tv/*"],
-      "js": ["src/hls-utils.js", "src/worker-core.js", "src/main-world.js"],
+      "matches": [
+        "https://www.twitch.tv/*"
+      ],
+      "js": [
+        "src/hls-utils.js",
+        "src/worker-core.js",
+        "src/main-world.js"
+      ],
       "run_at": "document_start",
       "world": "MAIN"
     },
     {
-      "matches": ["https://www.twitch.tv/*"],
-      "js": ["src/settings.js", "src/bridge.js", "src/drops.js"],
+      "matches": [
+        "https://www.twitch.tv/*"
+      ],
+      "js": [
+        "src/settings.js",
+        "src/bridge.js",
+        "src/drops.js"
+      ],
       "run_at": "document_start"
+    },
+    {
+      "matches": [
+        "http://*/*",
+        "https://*/*"
+      ],
+      "exclude_matches": [
+        "*://*.twitch.tv/*"
+      ],
+      "js": [
+        "src/cosmetic.js"
+      ],
+      "run_at": "document_start",
+      "all_frames": true
     }
   ],
   "action": {
     "default_title": "BlockBull",
     "default_popup": "popup/popup.html",
-    "default_icon": { "16": "icons/icon16.png", "32": "icons/icon32.png", "48": "icons/icon48.png" }
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png",
+      "48": "icons/icon48.png"
+    }
   },
-  "icons": { "16": "icons/icon16.png", "32": "icons/icon32.png", "48": "icons/icon48.png", "128": "icons/icon128.png" },
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
   "content_security_policy": {
     "extension_pages": "script-src 'self'; object-src 'none'"
   }

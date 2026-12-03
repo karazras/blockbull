@@ -1,9 +1,11 @@
 /*
- * Service worker: counters, settings and the periodic drop check.
+ * Service worker: counters, settings, the periodic drop check and web-wide blocking.
  * While you watch a Twitch channel, every N minutes it opens the drops inventory in a muted
  * background tab; drops.js presses "Claim" there and the tab is closed again.
+ * Web-wide blocking: the browser applies the bundled rulesets (rules/*.json); this worker only
+ * switches them on/off, keeps the "off on this site" rule and injects the hiding CSS for cosmetic.js.
  */
-importScripts('settings.js');
+importScripts('settings.js', 'web-rules.js');
 
 var INVENTORY_URL = 'https://www.twitch.tv/drops/inventory?tsb=auto';
 var TWITCH_TABS = 'https://www.twitch.tv/*';
@@ -14,6 +16,9 @@ var NOT_CHANNELS = new Set([
   'u', 'login', 'signup', 'following', 'manager', 'broadcast', 'team', 'clips', 'bits', 'help', 'collections',
   'activate', 'redeem', 'privacy', 'legal', 'creatorcamp', 'event', 'twitchcon'
 ]);
+
+var WEB_RULESETS = ['ads', 'privacy'];
+var SITES_RULE_ID = 1;
 
 async function getSettings() {
   var r = await chrome.storage.local.get('settings');
@@ -107,6 +112,97 @@ async function checkDrops(force) {
   return 'opened';
 }
 
+// ---------- web-wide blocking ----------
+
+async function getSitesOff() {
+  var r = await chrome.storage.local.get('sitesOff');
+  return TSBWeb.cleanSites(r.sitesOff);
+}
+
+async function syncRulesets() {
+  var s = await getSettings();
+  await chrome.declarativeNetRequest.updateEnabledRulesets(s.web
+    ? { enableRulesetIds: WEB_RULESETS }
+    : { disableRulesetIds: WEB_RULESETS });
+}
+
+// One dynamic rule lets everything through on the sites you switched off.
+async function syncSites() {
+  var sites = await getSitesOff();
+  await chrome.declarativeNetRequest.updateDynamicRules({
+    removeRuleIds: [SITES_RULE_ID],
+    addRules: sites.length ? [{
+      id: SITES_RULE_ID,
+      priority: 1000,
+      action: { type: 'allowAllRequests' },
+      condition: { requestDomains: sites, resourceTypes: ['main_frame', 'sub_frame'] }
+    }] : []
+  });
+}
+
+function setupBadge() {
+  chrome.declarativeNetRequest.setExtensionActionOptions({ displayActionCountAsBadgeText: true }).catch(function () { /* old browser */ });
+  chrome.action.setBadgeBackgroundColor({ color: '#9147ff' }).catch(function () { /* fine */ });
+}
+
+var cosmeticDb = null;
+function getCosmeticDb() {
+  if (!cosmeticDb) {
+    cosmeticDb = fetch(chrome.runtime.getURL('rules/cosmetic.json'))
+      .then(function (r) { return r.json(); })
+      .catch(function () { cosmeticDb = null; return null; });
+  }
+  return cosmeticDb;
+}
+
+function hostOf(url) {
+  var u = parse(url);
+  return u && (u.protocol === 'https:' || u.protocol === 'http:') ? TSBWeb.normalizeHost(u.hostname) : '';
+}
+
+function isOffFor(host, sites) {
+  if (!host) return true;
+  return sites.some(function (site) { return host === site || host.slice(-(site.length + 1)) === '.' + site; });
+}
+
+// Decides from the sender (never from the message) which page and frame the CSS is for.
+async function cosmeticTarget(sender) {
+  if (!sender.tab || typeof sender.tab.id !== 'number' || typeof sender.frameId !== 'number') return null;
+  var host = hostOf(sender.url);
+  var top = hostOf(sender.tab.url) || host;
+  if (!host || TSBWeb.isTwitchHost(host) || TSBWeb.isTwitchHost(top)) return null;
+  var s = await getSettings();
+  if (!s.web) return null;
+  var sites = await getSitesOff();
+  if (isOffFor(host, sites) || isOffFor(top, sites)) return null;
+  var target = { tabId: sender.tab.id };
+  if (typeof sender.documentId === 'string') target.documentIds = [sender.documentId];
+  else target.frameIds = [sender.frameId];
+  return { host: host, target: target };
+}
+
+function insertCss(target, css) {
+  if (!css) return Promise.resolve();
+  return chrome.scripting.insertCSS({ target: target, css: css, origin: 'USER' }).catch(function () { /* page gone */ });
+}
+
+async function onCssHost(sender) {
+  var t = await cosmeticTarget(sender);
+  if (!t) return { off: true };
+  var db = await getCosmeticDb();
+  if (!db) return { off: true };
+  await insertCss(t.target, TSBWeb.cssForHost(db, t.host));
+  return { off: false };
+}
+
+async function onCssTokens(sender, tokens) {
+  if (!Array.isArray(tokens) || tokens.length > 2000) return;
+  var t = await cosmeticTarget(sender);
+  if (!t) return;
+  var db = await getCosmeticDb();
+  if (db) await insertCss(t.target, TSBWeb.cssForTokens(db, t.host, tokens));
+}
+
 chrome.runtime.onInstalled.addListener(function () {
   serial(async function () {
     var r = await chrome.storage.local.get(['settings', 'stats']);
@@ -114,17 +210,23 @@ chrome.runtime.onInstalled.addListener(function () {
       settings: TSBSettings.clean(r.settings),
       stats: r.stats || { ads: 0, drops: 0 }
     });
-  }).then(function () { return serial(schedule); });
+  }).then(function () { return serial(schedule); })
+    .then(function () { return serial(syncRulesets); })
+    .then(function () { return serial(syncSites); });
 });
 
-chrome.runtime.onStartup.addListener(function () { serial(ensureAlarm); });
+chrome.runtime.onStartup.addListener(function () { serial(ensureAlarm); serial(syncRulesets); });
 serial(ensureAlarm);
+setupBadge();
 
 chrome.storage.onChanged.addListener(function (changes, area) {
-  if (area !== 'local' || !changes.settings) return;
+  if (area !== 'local') return;
+  if (changes.sitesOff) serial(syncSites);
+  if (!changes.settings) return;
   var a = TSBSettings.clean(changes.settings.oldValue);
   var b = TSBSettings.clean(changes.settings.newValue);
   if (a.drops !== b.drops || a.intervalMin !== b.intervalMin) serial(schedule); // ads toggle keeps the timer
+  if (a.web !== b.web) serial(syncRulesets);
 });
 
 chrome.alarms.onAlarm.addListener(function (a) {
@@ -137,6 +239,14 @@ chrome.runtime.onMessage.addListener(function (msg, sender, sendResponse) {
   var fromTwitch = !!sender.tab && isTwitch(parse(sender.url || sender.tab.url));
   var fromPopup = !sender.tab && typeof sender.url === 'string' && sender.url.indexOf(chrome.runtime.getURL('')) === 0;
 
+  if (msg.type === 'css-host') {
+    onCssHost(sender).then(sendResponse).catch(function () { sendResponse({ off: true }); });
+    return true;
+  }
+  if (msg.type === 'css-tokens') {
+    onCssTokens(sender, msg.tokens).catch(function () { /* ignore */ });
+    return false;
+  }
   if (msg.type === 'stat' && fromTwitch && (msg.kind === 'ad' || msg.kind === 'drop')) {
     bump(msg.kind === 'ad' ? 'ads' : 'drops');
     return false;
