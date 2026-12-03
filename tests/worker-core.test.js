@@ -274,3 +274,60 @@ test('hook installs only once per worker', () => {
   assert.ok(workerMain(INIT, H, scope));
   assert.equal(workerMain(INIT, H, scope), null);
 });
+
+test('an ad playlist from a video server the filter never saw in a master list is still cleaned', async () => {
+  let body = CLEAN('known-before');
+  const { scope } = makeScope([
+    ['https://video-weaver.example.hls.ttvnw.net/unknown', () => ({ body })]
+  ]);
+  workerMain(INIT, H, scope);
+  const url = 'https://video-weaver.example.hls.ttvnw.net/unknown/index.m3u8';
+  assert.equal(await (await scope.fetch(url)).text(), CLEAN('known-before'));
+  body = ADS;
+  const out = await (await scope.fetch(url)).text();
+  assert.equal(out.includes('ads.example'), false);
+  assert.equal(out.includes('live9.ts'), true);
+  body = ONLY_ADS;
+  assert.equal(await (await scope.fetch(url)).text(), CLEAN('known-before'));
+});
+
+test('playlists from other hosts are never touched', async () => {
+  const { scope } = makeScope([['https://elsewhere.example/', { body: ADS }]]);
+  workerMain(INIT, H, scope);
+  assert.equal(await (await scope.fetch('https://elsewhere.example/x.m3u8')).text(), ADS);
+});
+
+const MAF_LINE = '#EXT-X-DATERANGE:ID="maf-ad-77",CLASS="twitch-maf-ad",START-DATE="2026-12-03T15:10:40.906Z"';
+const CLEAN_WITH_MAF = `#EXTM3U\n#EXT-X-MEDIA-SEQUENCE:5\n${MAF_LINE}\n#EXTINF:2.000,live\nhttps://edge.example/m.ts\n`;
+
+test('client-side ad cue is removed from a live playlist, video untouched, counted once', async () => {
+  const { scope, calls, posted } = makeScope([
+    ['https://usher.ttvnw.net/', { body: masterFor('o') }],
+    ['https://weaver.hls.ttvnw.net/o-720', { body: CLEAN_WITH_MAF }]
+  ]);
+  workerMain(INIT, H, scope);
+  await (await scope.fetch(USHER)).text();
+  const out1 = await (await scope.fetch('https://weaver.hls.ttvnw.net/o-720.m3u8')).text();
+  const out2 = await (await scope.fetch('https://weaver.hls.ttvnw.net/o-720.m3u8')).text();
+  assert.equal(out1, CLEAN_WITH_MAF.replace(MAF_LINE + '\n', ''));
+  assert.equal(out2, out1);
+  assert.equal(calls.some((c) => c.url.includes('gql.twitch.tv')), false); // no backup stream needed
+  assert.equal(posted.filter((m) => m.type === 'ad-start').length, 1);
+});
+
+test('client-side ad cue is removed from playlists the filter did not list too', async () => {
+  const { scope } = makeScope([['https://video-weaver.x.hls.ttvnw.net/', { body: CLEAN_WITH_MAF }]]);
+  workerMain(INIT, H, scope);
+  const out = await (await scope.fetch('https://video-weaver.x.hls.ttvnw.net/v1/playlist/a.m3u8')).text();
+  assert.equal(out.includes('twitch-maf-ad'), false);
+});
+
+test('requests to the ad servers fail like a blocked request; off switch lets them through', async () => {
+  const { scope, calls } = makeScope([['https://edge.ads.twitch.tv/', { body: '<VAST/>' }]]);
+  workerMain(INIT, H, scope);
+  await assert.rejects(scope.fetch('https://edge.ads.twitch.tv/ads?bp=midroll'), TypeError);
+  assert.equal(calls.length, 0);
+  const off = makeScope([['https://edge.ads.twitch.tv/', { body: '<VAST/>' }]]);
+  workerMain({ ...INIT, ads: false }, H, off.scope);
+  assert.equal(await (await off.scope.fetch('https://edge.ads.twitch.tv/ads')).text(), '<VAST/>');
+});

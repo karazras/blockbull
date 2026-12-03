@@ -3,6 +3,8 @@
  * Loaded in the page (MAIN world) and also stringified into the video worker,
  * so this factory must stay self-contained (no outside references).
  * Same ad marker as Twitch Soberano (Android): "stitched" in #EXT-X-DATERANGE.
+ * Also handles Twitch's client-side ads: a "twitch-maf-ad" #EXT-X-DATERANGE tells the player to fetch
+ * and show an ad on its own while the live video keeps flowing.
  */
 (function (root) {
   'use strict';
@@ -16,6 +18,24 @@
     var NON_LIVE_RE = /^#EXTINF:[^,\r\n]*,[ \t]*(?!live[ \t]*\r?$)[^\s].*$/im;
     function hasAd(text) {
       return typeof text === 'string' && (AD_RE.test(text) || NON_LIVE_RE.test(text));
+    }
+
+    // Client-side ad cue. Removing the line means the player never asks for that ad.
+    var CLIENT_AD_LINE_RE = /^#EXT-X-DATERANGE:[^\r\n]*CLASS="twitch-maf-ad"[^\r\n]*(\r?\n|$)/gm;
+    function hasClientAd(text) {
+      return typeof text === 'string' && text.indexOf('twitch-maf-ad') !== -1 && text.search(CLIENT_AD_LINE_RE) !== -1;
+    }
+    function stripClientAdMarkers(text) {
+      return hasClientAd(text) ? text.replace(CLIENT_AD_LINE_RE, '') : text;
+    }
+
+    // Servers that hand the player its client-side ads.
+    var AD_HOSTS = ['edge.ads.twitch.tv', 'vaes.amazon-adsystem.com'];
+    function isAdServerUrl(url) {
+      try {
+        var u = new URL(String(url));
+        return u.protocol === 'https:' && AD_HOSTS.indexOf(u.hostname.replace(/\.$/, '')) !== -1;
+      } catch (e) { return false; }
     }
 
     function parseAttrs(s) {
@@ -141,7 +161,8 @@
     }
 
     return {
-      hasAd: hasAd, parseMaster: parseMaster, pickVariant: pickVariant,
+      hasAd: hasAd, hasClientAd: hasClientAd, stripClientAdMarkers: stripClientAdMarkers, isAdServerUrl: isAdServerUrl,
+      parseMaster: parseMaster, pickVariant: pickVariant,
       stripAds: stripAds, absolutize: absolutize, videoFamily: videoFamily, AD_MARK: AD_MARK
     };
   }

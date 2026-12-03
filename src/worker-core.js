@@ -37,6 +37,8 @@
     var realFetch = scope.fetch.bind(scope);
     var channels = new Map(); // login -> {usherUrl, inAd, backup, lastType, failAt, pending, primary, lastClean}
     var media = new Map();    // media playlist url -> {login, variant}
+    var orphanClean = new Map(); // last ad-free text of playlists not listed in any master we saw
+    var seenClientAds = new Set(); // ids of client-side ad cues already counted
 
     var bc = null;
     try {
@@ -81,6 +83,22 @@
       var r = new Response(text, { status: res.status, statusText: res.statusText, headers: headers });
       try { Object.defineProperty(r, 'url', { value: res.url }); } catch (e) { /* keep default */ }
       return r;
+    }
+
+    // Client-side ads: the video stays live but a "twitch-maf-ad" line tells the player to fetch an ad.
+    // Remove that line (counted once per ad) so the player never asks for it.
+    function dropClientAds(text, login) {
+      if (!H.hasClientAd(text)) return text;
+      var ids = text.match(/^#EXT-X-DATERANGE:[^\r\n]*twitch-maf-ad[^\r\n]*/gm) || [];
+      ids.forEach(function (line) {
+        var m = line.match(/ID="([^"]*)"/);
+        var id = m ? m[1] : line;
+        if (seenClientAds.has(id)) return;
+        if (seenClientAds.size > 200) seenClientAds.clear();
+        seenClientAds.add(id);
+        notify('ad-start', login);
+      });
+      return H.stripClientAdMarkers(text);
     }
 
     function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
@@ -223,9 +241,10 @@
       var text = await res.clone().text();
       var ch = channels.get(ctx.login);
       if (!ch || !H.hasAd(text)) {
-        if (ch) ch.lastClean.set(ctx.variant.url, text);
+        var live = dropClientAds(text, ctx.login);
+        if (ch) ch.lastClean.set(ctx.variant.url, live);
         if (ch && ch.inAd) { ch.inAd = false; notify('ad-end', ctx.login); }
-        return res; // no ad: hand back Twitch's own response untouched
+        return live === text ? res : rebuild(res, live); // no ad: Twitch's own response untouched
       }
       if (!ch.inAd) { ch.inAd = true; notify('ad-start', ctx.login); }
       var clean = await Promise.race([backupPlaylist(ctx.login, ch, ctx.variant), wait(WAIT_FOR_BACKUP_MS)]);
@@ -236,16 +255,40 @@
         var last = ch.lastClean.get(ctx.variant.url);
         clean = stripped.kept > 0 || !last ? stripped.text : last;
       }
-      return rebuild(res, clean);
+      return rebuild(res, dropClientAds(clean, ctx.login));
+    }
+
+    // Safety net: a playlist from Twitch's video servers that we never saw in a master list (for
+    // example the player reused an older list) still never gets its ad segments through.
+    async function onOrphan(input, opts, url) {
+      var res = await realFetch(input, opts);
+      if (!state.ads || !res.ok) return res;
+      var text = await res.clone().text();
+      var last = orphanClean.get(url);
+      if (!H.hasAd(text)) {
+        var live = dropClientAds(text, null);
+        if (!last && orphanClean.size > 50) orphanClean.clear();
+        orphanClean.set(url, { text: live, inAd: false });
+        return live === text ? res : rebuild(res, live);
+      }
+      if (!last || !last.inAd) notify('ad-start', null);
+      if (!last) { last = { text: null, inAd: true }; orphanClean.set(url, last); }
+      last.inAd = true;
+      var stripped = H.stripAds(text);
+      var prevText = last.text;
+      return rebuild(res, dropClientAds(stripped.kept > 0 || !prevText ? stripped.text : prevText, null));
     }
 
     scope.fetch = function (input, opts) {
       var url = typeof input === 'string' ? input : (input && input.url) || String(input);
+      // Fail ad-server requests the way a network block does (the player then skips the ad).
+      if (state.ads && H.isAdServerUrl(url)) return Promise.reject(new TypeError('Failed to fetch'));
       if (url.indexOf('.m3u8') === -1) return realFetch(input, opts);
       var login = usherLogin(url);
       if (login) return onMaster(input, opts, url, login).catch(function () { return realFetch(input, opts); });
       var ctx = media.get(url);
       if (ctx) return onMedia(input, opts, ctx).catch(function () { return realFetch(input, opts); });
+      if (isVideoHost(url)) return onOrphan(input, opts, url).catch(function () { return realFetch(input, opts); });
       return realFetch(input, opts);
     };
 

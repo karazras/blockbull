@@ -3,6 +3,7 @@
 Extensión para Brave y Chrome que:
 
 - **Quita los anuncios de Twitch.** Igual que la app Twitch Soberano: desde el principio reproduce la versión "embed" del directo (casi no lleva anuncios) si tiene las mismas calidades; si no, usa la normal. Cuando empieza un anuncio, cambia a otra versión del mismo directo sin anuncios y con el mismo formato de vídeo, así que el 1080p y el 1440p siguen funcionando. Si no hay ninguna, se salta los trozos del anuncio y el vídeo espera cargando hasta que acaba.
+- **Quita también los anuncios "aparte".** Twitch ahora a veces deja el directo limpio y pone el anuncio por encima, descargándolo de sus servidores de anuncios. BlockBull borra la señal que lo activa y corta esas descargas (solo `edge.ads.twitch.tv` y `vaes.amazon-adsystem.com`).
 - **Reclama tus drops solo.** Mientras tengas un canal de Twitch abierto, cada X minutos abre tu inventario de drops en una pestaña silenciada de fondo, pulsa "Reclamar" y la cierra.
 
 Todo funciona en tu navegador: sin servidores propios, sin recoger datos y sin tocar tu contraseña ni tu sesión.

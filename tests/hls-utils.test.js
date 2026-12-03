@@ -125,3 +125,29 @@ test('stripAds leaves a clean playlist untouched except prefetch', () => {
   assert.match(r.text, /#EXT-X-MEDIA-SEQUENCE:100/);
   assert.match(r.text, /seg100\.ts[\s\S]*seg101\.ts/);
 });
+
+const MAF = '#EXT-X-DATERANGE:ID="maf-ad-1796310700",CLASS="twitch-maf-ad",START-DATE="2026-12-03T15:10:40.906Z",X-TV-TWITCH-AD-ROLL-TYPE="MIDROLL"';
+
+test('client-side ad marker (twitch-maf-ad) is removed and nothing else', () => {
+  const live = '#EXTM3U\n#EXT-X-MEDIA-SEQUENCE:5\n#EXT-X-DATERANGE:ID="source-1",CLASS="twitch-stream-source",X-TV-TWITCH-STREAM-SOURCE="live"\n' +
+    MAF + '\n#EXTINF:2.000,live\nhttps://edge.example/a.ts\n';
+  const out = H.stripClientAdMarkers(live);
+  assert.equal(out.includes('twitch-maf-ad'), false);
+  assert.equal(out, live.replace(MAF + '\n', ''));
+  const crlf = live.replace(/\n/g, '\r\n');
+  assert.equal(H.stripClientAdMarkers(crlf), crlf.replace(MAF + '\r\n', ''));
+  assert.equal(H.stripClientAdMarkers('#EXTM3U\n#EXTINF:2.000,live\na.ts\n'), '#EXTM3U\n#EXTINF:2.000,live\na.ts\n');
+  assert.equal(H.hasClientAd(live), true);
+  assert.equal(H.hasClientAd(out), false);
+  assert.equal(H.hasAd(live), false); // the video itself is clean: no backup stream needed
+});
+
+test('ad server addresses are recognised exactly', () => {
+  assert.equal(H.isAdServerUrl('https://edge.ads.twitch.tv/ads?bp=midroll'), true);
+  assert.equal(H.isAdServerUrl('https://vaes.amazon-adsystem.com/x'), true);
+  assert.equal(H.isAdServerUrl('https://edge.ads.twitch.tv.evil.example/x'), false);
+  assert.equal(H.isAdServerUrl('https://gql.twitch.tv/gql'), false);
+  assert.equal(H.isAdServerUrl('https://www.twitch.tv/?u=edge.ads.twitch.tv'), false);
+  assert.equal(H.isAdServerUrl('not a url'), false);
+  assert.equal(H.isAdServerUrl('https://edge.ads.twitch.tv./x'), true);
+});
