@@ -1,0 +1,109 @@
+/*
+ * Pure helpers for web-wide blocking, used by the service worker (and the tests).
+ * The cosmetic database comes from rules/cosmetic.json (built by scripts/build-rules.js).
+ */
+(function (root) {
+  'use strict';
+  var HIDE = '{display:none!important}';
+  var TOKEN_RE = /^[.#]-?[A-Za-z_][A-Za-z0-9_-]*$/;
+  var MAX_SITES = 1000;
+  var has = Object.prototype.hasOwnProperty;
+
+  function own(map, key) { return map && has.call(map, key) ? map[key] : null; }
+
+  function normalizeHost(s) {
+    if (typeof s !== 'string') return '';
+    var h = s.trim().toLowerCase().replace(/\.$/, '');
+    if (!h || h.length > 253 || !/^[a-z0-9-]+(\.[a-z0-9-]+)*$/.test(h)) return '';
+    return h;
+  }
+
+  function isTwitchHost(host) {
+    return host === 'twitch.tv' || /\.twitch\.tv$/.test(host);
+  }
+
+  // "a.b.example.co.uk" -> itself, its parent domains and "label.*" entity forms.
+  function hostCandidates(host) {
+    var labels = String(host || '').split('.');
+    var out = [];
+    for (var i = 0; i < labels.length; i++) {
+      var suffix = labels.slice(i);
+      out.push(suffix.join('.'));
+      for (var k = 1; k <= 2 && suffix.length - k >= 1; k++) out.push(suffix.slice(0, suffix.length - k).join('.') + '.*');
+    }
+    return out;
+  }
+
+  // Sets built once per database object.
+  var cache = typeof WeakMap === 'function' ? new WeakMap() : null;
+  function sets(db) {
+    var s = cache && cache.get(db);
+    if (!s) {
+      s = { genericHide: new Set(db.genericHide || []), elemHide: new Set(db.elemHide || []) };
+      if (cache) cache.set(db, s);
+    }
+    return s;
+  }
+
+  function context(db, host) {
+    var cands = hostCandidates(host);
+    var st = sets(db);
+    var ctx = { cands: cands, elemHide: false, genericHide: false, except: new Set() };
+    cands.forEach(function (c) {
+      if (st.elemHide.has(c)) ctx.elemHide = true;
+      if (st.genericHide.has(c)) ctx.genericHide = true;
+      var ex = own(db.except, c);
+      if (Array.isArray(ex)) ex.forEach(function (sel) { ctx.except.add(sel); });
+    });
+    return ctx;
+  }
+
+  function toCss(selectors) {
+    return selectors.map(function (s) { return s + HIDE; }).join('\n');
+  }
+
+  // CSS to inject as soon as a page starts: rules for this site + generic rules with no class/id key.
+  function cssForHost(db, host) {
+    host = normalizeHost(host);
+    if (!db || !host || isTwitchHost(host)) return '';
+    var ctx = context(db, host);
+    if (ctx.elemHide) return '';
+    var seen = new Set(), out = [];
+    function add(sel) { if (typeof sel === 'string' && !ctx.except.has(sel) && !seen.has(sel)) { seen.add(sel); out.push(sel); } }
+    ctx.cands.forEach(function (c) { var a = own(db.specific, c); if (Array.isArray(a)) a.forEach(add); });
+    if (!ctx.genericHide && Array.isArray(db.complex)) db.complex.forEach(add);
+    return toCss(out);
+  }
+
+  // CSS for the generic rules whose class/id appears in the page.
+  function cssForTokens(db, host, tokens) {
+    host = normalizeHost(host);
+    if (!db || !host || isTwitchHost(host) || !Array.isArray(tokens)) return '';
+    var ctx = context(db, host);
+    if (ctx.elemHide || ctx.genericHide) return '';
+    var out = [];
+    tokens.forEach(function (t) {
+      if (typeof t !== 'string' || !TOKEN_RE.test(t)) return;
+      var a = own(db.keyed, t);
+      if (Array.isArray(a)) a.forEach(function (sel) { if (!ctx.except.has(sel)) out.push(sel); });
+    });
+    return toCss(out);
+  }
+
+  function cleanSites(list) {
+    if (!Array.isArray(list)) return [];
+    var out = [];
+    for (var i = 0; i < list.length && out.length < MAX_SITES; i++) {
+      var h = normalizeHost(list[i]);
+      if (h && out.indexOf(h) === -1) out.push(h);
+    }
+    return out;
+  }
+
+  var api = {
+    normalizeHost: normalizeHost, isTwitchHost: isTwitchHost, hostCandidates: hostCandidates,
+    cssForHost: cssForHost, cssForTokens: cssForTokens, cleanSites: cleanSites, TOKEN_RE: TOKEN_RE
+  };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else root.TSBWeb = api;
+})(typeof globalThis !== 'undefined' ? globalThis : this);
