@@ -1,15 +1,17 @@
 (function () {
   'use strict';
   var $ = function (id) { return document.getElementById(id); };
-  var settings = TSBSettings.clean(null);
-  var site = { tabId: null, host: '' }; // the active tab, for "On for this site"
-
   var t = function (key) { return chrome.i18n.getMessage(key) || key; };
+  var settings = TSBSettings.clean(null);
+  var stats = { ads: 0, drops: 0 };
+  // the active tab: kind is 'web', 'twitch' or 'none' (browser pages, new tab...)
+  var site = { tabId: null, host: '', kind: 'none', off: false };
 
   document.documentElement.lang = chrome.i18n.getUILanguage().split('-')[0];
   Array.prototype.forEach.call(document.querySelectorAll('[data-i18n]'), function (el) {
     el.textContent = t(el.getAttribute('data-i18n'));
   });
+  $('ver').textContent = 'v' + chrome.runtime.getManifest().version;
 
   var MESSAGES = {
     opened: t('msgOpened'),
@@ -26,17 +28,61 @@
     $('interval').appendChild(o);
   });
 
-  function render(stats) {
-    $('ads').checked = settings.ads;
+  function covers(entry, host) { return host === entry || host.slice(-(entry.length + 1)) === '.' + entry; }
+
+  // ---------- render ----------
+
+  function heroState() {
+    if (site.kind === 'twitch') return 'twitch';
+    if (site.kind !== 'web') return 'none';
+    if (!settings.web) return 'paused';
+    return site.off ? 'off' : 'on';
+  }
+
+  function render() {
+    var state = heroState();
+    $('hero').dataset.state = state;
+    $('host').textContent = site.kind === 'none' ? t('popupNoSite') : site.host;
+    var power = $('power');
+    power.hidden = state === 'none';
+    power.disabled = state === 'paused' || state === 'twitch';
+    power.setAttribute('aria-pressed', String(state === 'on'));
+    $('powerText').textContent = {
+      on: t('popupSiteOn'), off: t('popupSiteOff'), paused: t('popupWebPaused'), twitch: t('popupSiteTwitch')
+    }[state] || '';
+    if (state === 'twitch') {
+      $('count').textContent = String(Number(stats.ads) || 0);
+      $('countLabel').textContent = t('ringTwitch');
+    } else {
+      $('countLabel').textContent = t('ringBlocked');
+      if (state !== 'on') $('count').textContent = '–';
+    }
+
     $('web').checked = settings.web;
-    $('site').disabled = !settings.web || !site.host || TSBWeb.isTwitchHost(site.host);
+    $('ads').checked = settings.ads;
     $('drops').checked = settings.drops;
     $('interval').value = String(settings.intervalMin);
     $('interval').disabled = !settings.drops;
-    if (stats) {
-      $('nAds').textContent = String(Number(stats.ads) || 0);
-      $('nDrops').textContent = String(Number(stats.drops) || 0);
-    }
+    $('adsInfo').textContent = (Number(stats.ads) || 0) + ' ' + t('statSkipped');
+    $('dropsInfo').textContent = (Number(stats.drops) || 0) + ' ' + t('statClaimed');
+  }
+
+  // Requests blocked on this page by the list rulesets (exceptions from the lists don't count).
+  // Needs activeTab, granted when the popup is opened; the browser allows ~20 reads per 10 min.
+  function loadCount() {
+    if (heroState() !== 'on' || site.tabId === null) return;
+    Promise.all([
+      chrome.declarativeNetRequest.getMatchedRules({ tabId: site.tabId }),
+      fetch('../rules/allow-ids.json').then(function (r) { return r.json(); })
+    ]).then(function (res) {
+      var allow = res[1] || {};
+      var sets = {};
+      ['ads', 'privacy'].forEach(function (id) { sets[id] = new Set(Array.isArray(allow[id]) ? allow[id] : []); });
+      var n = res[0].rulesMatchedInfo.filter(function (m) {
+        return sets[m.rule.rulesetId] && !sets[m.rule.rulesetId].has(m.rule.ruleId);
+      }).length;
+      if (heroState() === 'on') $('count').textContent = String(n);
+    }).catch(function () { /* over the read limit: keep the dash */ });
   }
 
   function save() {
@@ -50,63 +96,59 @@
     render();
   }
 
-  chrome.storage.local.get(['settings', 'stats']).then(function (r) {
+  // ---------- load ----------
+
+  Promise.all([
+    chrome.storage.local.get(['settings', 'stats', 'sitesOff']),
+    chrome.tabs.query({ active: true, currentWindow: true }).catch(function () { return []; })
+  ]).then(function (res) {
+    var r = res[0], tab = res[1] && res[1][0];
     settings = TSBSettings.clean(r.settings);
-    render(r.stats || {});
+    stats = r.stats || stats;
+    var u = null;
+    try { u = tab && new URL(tab.url); } catch (e) { u = null; }
+    var host = u && (u.protocol === 'https:' || u.protocol === 'http:') ? TSBWeb.normalizeHost(u.hostname) : '';
+    if (host) {
+      site.tabId = tab.id;
+      site.host = host;
+      site.kind = TSBWeb.isTwitchHost(host) ? 'twitch' : 'web';
+      site.off = TSBWeb.cleanSites(r.sitesOff).some(function (e) { return covers(e, host); });
+    }
+    render();
+    loadCount();
   });
 
   chrome.storage.onChanged.addListener(function (changes, area) {
-    if (area === 'local' && changes.stats) render(changes.stats.newValue || {});
+    if (area === 'local' && changes.stats) { stats = changes.stats.newValue || stats; render(); }
   });
 
-  $('ads').addEventListener('change', function () {
-    save();
-    $('status').textContent = settings.ads ? t('msgAdsOn') : t('msgAdsOff');
-  });
-  $('web').addEventListener('change', function () {
-    save();
-    $('status').textContent = settings.web ? t('msgWebOn') : t('msgWebOff');
-  });
+  // ---------- actions ----------
 
-  // "On for this site": stored as a list of switched-off hosts; the worker turns it into one rule.
-  function covers(entry, host) { return host === entry || host.slice(-(entry.length + 1)) === '.' + entry; }
-
-  chrome.tabs.query({ active: true, currentWindow: true }).then(function (tabs) {
-    var tab = tabs && tabs[0];
-    var u = null;
-    try { u = tab && new URL(tab.url); } catch (e) { u = null; }
-    if (!u || (u.protocol !== 'https:' && u.protocol !== 'http:')) return;
-    site.tabId = tab.id;
-    site.host = TSBWeb.normalizeHost(u.hostname);
-    if (!site.host) return;
-    $('siteRow').hidden = false;
-    if (TSBWeb.isTwitchHost(site.host)) {
-      $('siteHost').textContent = t('popupSiteTwitch');
-      $('site').checked = true;
-      render();
-      return;
-    }
-    $('siteHost').textContent = site.host;
-    return chrome.storage.local.get('sitesOff').then(function (r) {
-      var list = TSBWeb.cleanSites(r.sitesOff);
-      $('site').checked = !list.some(function (e) { return covers(e, site.host); });
-      render();
-    });
-  }).catch(function () { /* no tab info */ });
-
-  $('site').addEventListener('change', function () {
-    var on = $('site').checked;
+  // "Protected on this site": stored as a list of switched-off hosts; the worker turns it into one rule.
+  $('power').addEventListener('click', function () {
+    if (heroState() !== 'on' && heroState() !== 'off') return;
+    var turnOff = !site.off;
     chrome.storage.local.get('sitesOff').then(function (r) {
       var list = TSBWeb.cleanSites(r.sitesOff).filter(function (e) { return !covers(e, site.host); });
-      if (!on) list.unshift(site.host); // newest first, so a full list never drops it
+      if (turnOff) list.unshift(site.host); // newest first, so a full list never drops it
       return chrome.storage.local.set({ sitesOff: TSBWeb.cleanSites(list) });
     }).then(function () {
-      $('status').textContent = on ? t('msgSiteOn') : t('msgSiteOff');
+      site.off = turnOff;
+      render();
+      $('status').textContent = turnOff ? t('msgSiteOff') : t('msgSiteOn');
       // give the worker a moment to update its rule, then reload so the change applies
       setTimeout(function () { chrome.tabs.reload(site.tabId).catch(function () { /* tab closed */ }); }, 300);
     }).catch(function () { $('status').textContent = MESSAGES.error; });
   });
 
+  $('web').addEventListener('change', function () {
+    save();
+    $('status').textContent = settings.web ? t('msgWebOn') : t('msgWebOff');
+  });
+  $('ads').addEventListener('change', function () {
+    save();
+    $('status').textContent = settings.ads ? t('msgAdsOn') : t('msgAdsOff');
+  });
   $('drops').addEventListener('change', save);
   $('interval').addEventListener('change', save);
 

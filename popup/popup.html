@@ -7,46 +7,47 @@
 </head>
 <body>
   <header>
-    <img src="../icons/icon48.png" alt="" width="32" height="32">
+    <img src="../icons/icon48.png" alt="" width="28" height="28">
     <h1>BlockBull</h1>
+    <span class="ver" id="ver"></span>
   </header>
 
-  <label class="row">
-    <span><b data-i18n="popupAds"></b><small data-i18n="popupAdsHint"></small></span>
-    <input type="checkbox" id="ads">
-  </label>
+  <section class="hero" id="hero" data-state="none">
+    <div class="ring" aria-hidden="true">
+      <div><strong id="count">–</strong><span id="countLabel" data-i18n="ringBlocked"></span></div>
+    </div>
+    <p class="host" id="host"></p>
+    <button class="power" id="power" type="button" aria-pressed="true" hidden>
+      <span class="power-icon" aria-hidden="true">⏻</span><span id="powerText"></span>
+    </button>
+  </section>
 
-  <label class="row">
-    <span><b data-i18n="popupWeb"></b><small data-i18n="popupWebHint"></small></span>
-    <input type="checkbox" id="web">
-  </label>
-
-  <label class="row" id="siteRow" hidden>
-    <span><b data-i18n="popupSite"></b><small id="siteHost"></small></span>
-    <input type="checkbox" id="site">
-  </label>
-
-  <label class="row">
-    <span><b data-i18n="popupDrops"></b><small data-i18n="popupDropsHint"></small></span>
-    <input type="checkbox" id="drops">
-  </label>
-
-  <label class="row">
-    <span><b data-i18n="popupInterval"></b></span>
-    <select id="interval"></select>
-  </label>
-
-  <div class="stats">
-    <div><strong id="nAds">0</strong><small data-i18n="statAds"></small></div>
-    <div><strong id="nDrops">0</strong><small data-i18n="statDrops"></small></div>
+  <div class="list">
+    <label class="row">
+      <span><b data-i18n="popupWeb"></b><small data-i18n="popupWebHint"></small></span>
+      <input type="checkbox" role="switch" id="web">
+    </label>
+    <label class="row">
+      <span><b data-i18n="popupAds"></b><small id="adsInfo"></small></span>
+      <input type="checkbox" role="switch" id="ads">
+    </label>
+    <label class="row">
+      <span><b data-i18n="popupDrops"></b><small id="dropsInfo"></small></span>
+      <input type="checkbox" role="switch" id="drops">
+    </label>
+    <div class="sub">
+      <label for="interval" data-i18n="popupInterval"></label>
+      <select id="interval"></select>
+      <button class="link" id="checkNow" type="button" data-i18n="btnCheck"></button>
+    </div>
   </div>
 
-  <div class="actions">
-    <button id="checkNow" data-i18n="btnCheck"></button>
-    <button id="reset" class="ghost" data-i18n="btnReset"></button>
-  </div>
   <p id="status" role="status"></p>
-  <p class="foot" data-i18n="unofficial"></p>
+
+  <footer>
+    <span data-i18n="unofficial"></span>
+    <button class="link" id="reset" type="button" data-i18n="btnReset"></button>
+  </footer>
 
   <script src="../src/settings.js"></script>
   <script src="../src/web-rules.js"></script>

@@ -54,12 +54,15 @@ async function main() {
   fs.mkdirSync(OUT, { recursive: true });
   let total = 0;
   const counts = [];
+  const allowIds = {}; // the popup counts blocked requests: list exceptions must not count
   for (const [name, texts] of Object.entries(byRuleset)) {
     const { rules, stats } = compileNetwork(texts.join('\n'));
     total += rules.length;
     counts.push('- ' + name + '.json: ' + rules.length + ' rules (' + stats.converted + ' filters converted, ' + stats.skipped + ' skipped)');
     fs.writeFileSync(path.join(OUT, name + '.json'), JSON.stringify(rules));
+    allowIds[name] = rules.filter((r) => r.action.type !== 'block').map((r) => r.id);
   }
+  fs.writeFileSync(path.join(OUT, 'allow-ids.json'), JSON.stringify(allowIds));
   if (total >= MAX_RULES) throw new Error('Too many rules: ' + total + ' >= ' + MAX_RULES);
 
   const db = mergeCosmetic(...cosmetics);
