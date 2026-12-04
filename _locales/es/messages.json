@@ -6,34 +6,22 @@
     "message": "Bloquea anuncios y rastreadores en todas las webs, quita los de Twitch y reclama tus drops. Todo en local, sin recoger datos."
   },
   "popupAds": {
-    "message": "Quitar anuncios de Twitch"
-  },
-  "popupAdsHint": {
-    "message": "Cambia el anuncio por el directo sin anuncios"
+    "message": "Anuncios de Twitch"
   },
   "popupDrops": {
-    "message": "Reclamar drops automáticamente"
-  },
-  "popupDropsHint": {
-    "message": "Mientras tengas un canal de Twitch abierto"
+    "message": "Drops automáticos"
   },
   "popupInterval": {
-    "message": "Revisar drops cada"
+    "message": "Cada"
   },
   "minutes": {
     "message": "min"
   },
-  "statAds": {
-    "message": "anuncios de Twitch evitados"
-  },
-  "statDrops": {
-    "message": "drops reclamados"
-  },
   "btnCheck": {
-    "message": "Reclamar drops ahora"
+    "message": "Reclamar ahora"
   },
   "btnReset": {
-    "message": "Poner a cero"
+    "message": "Reiniciar"
   },
   "msgChecking": {
     "message": "Revisando…"
@@ -63,19 +51,16 @@
     "message": "Bloqueo desactivado. Recarga Twitch si ya había un anuncio."
   },
   "unofficial": {
-    "message": "No oficial. Sin relación con Twitch. Usa listas de EasyList (GPLv3 / CC BY-SA)."
+    "message": "No oficial · Listas EasyList (GPLv3 / CC BY-SA)"
   },
   "popupWeb": {
-    "message": "Bloquear anuncios en todas las webs"
+    "message": "Todas las webs"
   },
   "popupWebHint": {
-    "message": "Listas EasyList, EasyList Spanish y EasyPrivacy"
-  },
-  "popupSite": {
-    "message": "Activo en esta web"
+    "message": "EasyList · EasyPrivacy"
   },
   "popupSiteTwitch": {
-    "message": "Twitch usa su propio filtro (arriba)"
+    "message": "Twitch usa su propio filtro"
   },
   "msgSiteOn": {
     "message": "Activado en esta web. Recargando…"
@@ -88,5 +73,29 @@
   },
   "msgWebOff": {
     "message": "Bloqueo en todas las webs desactivado. Recarga las páginas abiertas."
+  },
+  "ringBlocked": {
+    "message": "bloqueados aquí"
+  },
+  "ringTwitch": {
+    "message": "anuncios evitados"
+  },
+  "popupNoSite": {
+    "message": "Esta página no se puede filtrar"
+  },
+  "popupSiteOn": {
+    "message": "Protegido en esta web"
+  },
+  "popupSiteOff": {
+    "message": "Desactivado en esta web"
+  },
+  "popupWebPaused": {
+    "message": "Bloqueo en webs apagado"
+  },
+  "statSkipped": {
+    "message": "evitados"
+  },
+  "statClaimed": {
+    "message": "reclamados"
   }
 }

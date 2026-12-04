@@ -10,7 +10,8 @@
     "storage",
     "alarms",
     "declarativeNetRequest",
-    "scripting"
+    "scripting",
+    "activeTab"
   ],
   "host_permissions": [
     "http://*/*",

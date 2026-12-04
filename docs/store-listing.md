@@ -99,6 +99,10 @@ Saves the user's settings (Twitch ad blocking on/off, web blocking on/off, sites
 ```
 Core of the ad blocker: the bundled EasyList / EasyPrivacy rulesets let the browser block ad and tracker requests without the extension reading the requests. One dynamic rule switches blocking off on the sites the user chooses. The toolbar badge shows the number of blocked requests on the page.
 ```
+**activeTab**
+```
+When the user opens the popup, it shows how many requests were blocked on the current page (declarativeNetRequest.getMatchedRules for that tab only).
+```
 **scripting**
 ```
 Inserts CSS (chrome.scripting.insertCSS) that hides empty ad containers on the page, using the selectors from the bundled filter lists. No scripts are injected with this permission.

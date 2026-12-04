@@ -31,6 +31,7 @@ Nothing is sent to the developer or to any third party.
 - Access to `https://www.twitch.tv/*`: needed to remove ads from the Twitch player and to claim drops on Twitch.
 - `declarativeNetRequest`: lets the browser block ad and tracker requests using the bundled filter lists.
 - `scripting`: inserts the CSS that hides empty ad boxes.
+- `activeTab`: when you open the panel, counts the requests blocked on the current page. The count is shown and not stored.
 - Access to all websites (`http://*/*`, `https://*/*`): needed to hide ad boxes on any site you visit. The extension reads nothing else from the pages.
 
 **Children.** BlockBull is not directed at children and collects no data from anyone.
@@ -68,6 +69,7 @@ No se envía nada al desarrollador ni a terceros.
 - Acceso a `https://www.twitch.tv/*`: necesario para quitar los anuncios del reproductor de Twitch y reclamar los drops en Twitch.
 - `declarativeNetRequest`: permite al navegador bloquear anuncios y rastreadores con las listas incluidas.
 - `scripting`: inserta el CSS que oculta los huecos de los anuncios.
+- `activeTab`: al abrir el panel, cuenta las peticiones bloqueadas en la página actual. Solo se muestra, no se guarda.
 - Acceso a todas las webs (`http://*/*`, `https://*/*`): necesario para ocultar los huecos de anuncios en cualquier web. La extensión no lee nada más de las páginas.
 
 **Menores.** BlockBull no está dirigida a menores y no recoge datos de nadie.
