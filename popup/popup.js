@@ -98,7 +98,7 @@
     var on = $('site').checked;
     chrome.storage.local.get('sitesOff').then(function (r) {
       var list = TSBWeb.cleanSites(r.sitesOff).filter(function (e) { return !covers(e, site.host); });
-      if (!on) list.push(site.host);
+      if (!on) list.unshift(site.host); // newest first, so a full list never drops it
       return chrome.storage.local.set({ sitesOff: TSBWeb.cleanSites(list) });
     }).then(function () {
       $('status').textContent = on ? t('msgSiteOn') : t('msgSiteOff');

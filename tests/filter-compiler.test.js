@@ -109,7 +109,28 @@ test('rule ids are unique and sequential', () => {
   assert.deepEqual(r.map((x) => x.id), r.map((_, i) => i + 1));
 });
 
+test('$document exception mixed with other types is skipped, not widened', () => {
+  assert.equal(rulesOf('@@||x.com^$script,document\n').length, 0);
+});
+
 // ---------- cosmetic ----------
+
+test('checkSelector rejects anything that could swallow neighbouring CSS rules', () => {
+  const { checkSelector } = require('../scripts/filter-compiler.js');
+  for (const bad of ['a\\', 'a[(]]', 'a[(])', 'a:not([x)]', 'a{color:red}', 'a /* x', 'a[x="y]', 'a)', 'a\nb']) {
+    assert.equal(checkSelector(bad).ok, false, bad);
+  }
+  for (const good of ['a[href^="x)"]', '.a:not([b="]"])', 'div > .x ~ p', 'a\\:b', '[style*="width:1px;"]']) {
+    assert.equal(checkSelector(good).ok, true, good);
+  }
+});
+
+test('generic rules that would hide the whole page are dropped', () => {
+  const db = compileCosmetic('##html\n##body\n##*\n##:root\n##.ok\nads.com##HTML\n');
+  assert.deepEqual(db.complex, []);
+  assert.deepEqual(Object.keys(db.keyed), ['.ok']);
+  assert.deepEqual(db.specific['ads.com'], ['HTML']); // site-specific is the list's decision
+});
 
 test('generic class/id selectors are keyed by their first token', () => {
   const db = compileCosmetic('##.ad-banner\n###top_ad\n##.ob_right > .ob_ads ~ div\n##div.sponsor\n');

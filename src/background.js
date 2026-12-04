@@ -169,8 +169,8 @@ function isOffFor(host, sites) {
 async function cosmeticTarget(sender) {
   if (!sender.tab || typeof sender.tab.id !== 'number' || typeof sender.frameId !== 'number') return null;
   var host = hostOf(sender.url);
-  var top = hostOf(sender.tab.url) || host;
-  if (!host || TSBWeb.isTwitchHost(host) || TSBWeb.isTwitchHost(top)) return null;
+  var top = hostOf(sender.tab.url);
+  if (!host || !top || TSBWeb.isTwitchHost(host) || TSBWeb.isTwitchHost(top)) return null;
   var s = await getSettings();
   if (!s.web) return null;
   var sites = await getSitesOff();
@@ -178,7 +178,32 @@ async function cosmeticTarget(sender) {
   var target = { tabId: sender.tab.id };
   if (typeof sender.documentId === 'string') target.documentIds = [sender.documentId];
   else target.frameIds = [sender.frameId];
-  return { host: host, target: target };
+  return { host: host, target: target, doc: docState(sender) };
+}
+
+// Per-document bookkeeping: one host request and at most MAX_DOC_TOKENS tokens per page/frame,
+// so a hostile page can't make the worker repeat work.
+var MAX_DOC_TOKENS = 20000;
+var docs = new Map();
+function docState(sender) {
+  var key = typeof sender.documentId === 'string' ? sender.documentId : sender.tab.id + ':' + sender.frameId + ':' + sender.url;
+  var d = docs.get(key);
+  if (!d) {
+    if (docs.size >= 500) docs.delete(docs.keys().next().value);
+    d = { hostDone: false, tokens: new Set() };
+    docs.set(key, d);
+  }
+  return d;
+}
+
+// Built CSS for the last hosts seen (same site in many frames/tabs).
+var hostCss = new Map();
+function cssForHostCached(db, host) {
+  if (hostCss.has(host)) return hostCss.get(host);
+  var css = TSBWeb.cssForHost(db, host);
+  if (hostCss.size >= 100) hostCss.delete(hostCss.keys().next().value);
+  hostCss.set(host, css);
+  return css;
 }
 
 function insertCss(target, css) {
@@ -191,7 +216,10 @@ async function onCssHost(sender) {
   if (!t) return { off: true };
   var db = await getCosmeticDb();
   if (!db) return { off: true };
-  await insertCss(t.target, TSBWeb.cssForHost(db, t.host));
+  if (!t.doc.hostDone) {
+    t.doc.hostDone = true;
+    await insertCss(t.target, cssForHostCached(db, t.host));
+  }
   return { off: false };
 }
 
@@ -199,8 +227,16 @@ async function onCssTokens(sender, tokens) {
   if (!Array.isArray(tokens) || tokens.length > 2000) return;
   var t = await cosmeticTarget(sender);
   if (!t) return;
+  var fresh = [];
+  for (var i = 0; i < tokens.length && t.doc.tokens.size < MAX_DOC_TOKENS; i++) {
+    var tok = tokens[i];
+    if (typeof tok !== 'string' || tok.length > TSBWeb.MAX_TOKEN || t.doc.tokens.has(tok)) continue;
+    t.doc.tokens.add(tok);
+    fresh.push(tok);
+  }
+  if (!fresh.length) return;
   var db = await getCosmeticDb();
-  if (db) await insertCss(t.target, TSBWeb.cssForTokens(db, t.host, tokens));
+  if (db) await insertCss(t.target, TSBWeb.cssForTokens(db, t.host, fresh));
 }
 
 chrome.runtime.onInstalled.addListener(function () {

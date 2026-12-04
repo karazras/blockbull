@@ -11,6 +11,7 @@
   window.__bbCosmetic = true;
 
   var NAME_RE = /^-?[A-Za-z_][A-Za-z0-9_-]*$/;
+  var MAX_NAME = 99;         // longer names can't match any list rule
   var MAX_SEEN = 20000;      // stop collecting on endless pages
   var BATCH = 2000;
   var seen = new Set();
@@ -32,9 +33,9 @@
 
   function scanElement(el) {
     var id = el.id;
-    if (typeof id === 'string' && id && NAME_RE.test(id)) add('#' + id);
+    if (typeof id === 'string' && id && id.length <= MAX_NAME && NAME_RE.test(id)) add('#' + id);
     var cl = el.classList;
-    if (cl) for (var i = 0; i < cl.length; i++) if (NAME_RE.test(cl[i])) add('.' + cl[i]);
+    if (cl) for (var i = 0; i < cl.length; i++) if (cl[i].length <= MAX_NAME && NAME_RE.test(cl[i])) add('.' + cl[i]);
   }
 
   function scan(node) {
