@@ -40,6 +40,17 @@ test('hostCandidates walks up the labels and adds entity forms', () => {
   assert.ok(c.includes('google.*'));
 });
 
+test('entity forms do not match look-alike hosts', () => {
+  assert.ok(W.hostCandidates('www.google.es').includes('google.*'));
+  assert.ok(W.hostCandidates('google.com.br').includes('google.*'));
+  assert.ok(!W.hostCandidates('google.attacker.com').includes('google.*'));
+  assert.ok(!W.hostCandidates('amazon.evil.co.uk').includes('amazon.*'));
+});
+
+test('cssForTokens ignores oversized tokens', () => {
+  assert.equal(W.cssForTokens(db, 'blog.org', ['.' + 'a'.repeat(5000)]), '');
+});
+
 test('cssForHost: site selectors + complex generic, minus exceptions', () => {
   const css = W.cssForHost(db, 'www.news.com');
   assert.match(css, /\.promo\{display:none!important\}/);

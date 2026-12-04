@@ -7,6 +7,9 @@
   var HIDE = '{display:none!important}';
   var TOKEN_RE = /^[.#]-?[A-Za-z_][A-Za-z0-9_-]*$/;
   var MAX_SITES = 1000;
+  var MAX_TOKEN = 100;   // longest key in the lists is ~50 chars
+  // Second-level labels used before a country code ("google.co.uk", "google.com.br").
+  var SLD = { co: 1, com: 1, net: 1, org: 1, gov: 1, gob: 1, edu: 1, ac: 1, or: 1, ne: 1, go: 1, mil: 1 };
   var has = Object.prototype.hasOwnProperty;
 
   function own(map, key) { return map && has.call(map, key) ? map[key] : null; }
@@ -23,13 +26,18 @@
   }
 
   // "a.b.example.co.uk" -> itself, its parent domains and "label.*" entity forms.
+  // An entity "google.*" means google + a public suffix: one TLD ("google.es") or a known
+  // second-level + country code ("google.co.uk"), never "google.attacker.com".
   function hostCandidates(host) {
     var labels = String(host || '').split('.');
     var out = [];
     for (var i = 0; i < labels.length; i++) {
       var suffix = labels.slice(i);
       out.push(suffix.join('.'));
-      for (var k = 1; k <= 2 && suffix.length - k >= 1; k++) out.push(suffix.slice(0, suffix.length - k).join('.') + '.*');
+      if (suffix.length >= 2) out.push(suffix.slice(0, -1).join('.') + '.*');
+      if (suffix.length >= 3 && SLD[suffix[suffix.length - 2]] === 1 && suffix[suffix.length - 1].length === 2) {
+        out.push(suffix.slice(0, -2).join('.') + '.*');
+      }
     }
     return out;
   }
@@ -83,7 +91,7 @@
     if (ctx.elemHide || ctx.genericHide) return '';
     var out = [];
     tokens.forEach(function (t) {
-      if (typeof t !== 'string' || !TOKEN_RE.test(t)) return;
+      if (typeof t !== 'string' || t.length > MAX_TOKEN || !TOKEN_RE.test(t)) return;
       var a = own(db.keyed, t);
       if (Array.isArray(a)) a.forEach(function (sel) { if (!ctx.except.has(sel)) out.push(sel); });
     });
@@ -101,7 +109,7 @@
   }
 
   var api = {
-    normalizeHost: normalizeHost, isTwitchHost: isTwitchHost, hostCandidates: hostCandidates,
+    MAX_TOKEN: MAX_TOKEN, normalizeHost: normalizeHost, isTwitchHost: isTwitchHost, hostCandidates: hostCandidates,
     cssForHost: cssForHost, cssForTokens: cssForTokens, cleanSites: cleanSites, TOKEN_RE: TOKEN_RE
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

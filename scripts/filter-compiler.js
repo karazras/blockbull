@@ -81,6 +81,7 @@ function convertNetwork(line) {
 
     if (TYPE_MAP[key] && eq === -1) {
       if ((key === 'document' || key === 'doc') && exception && !neg) docException = true;
+      else if (docException || (exception && !neg && types.has('main_frame'))) return null; // "$document" mixed with other types
       TYPE_MAP[key].forEach((t) => (neg ? notTypes : types).add(t));
     } else if (key === 'popup' && !neg) {
       types.add('popup');
@@ -138,6 +139,7 @@ function convertNetwork(line) {
 
   const rule = { priority: PRIORITY.block, action: { type: exception ? 'allow' : 'block' }, condition: cond };
   if (docException) {
+    if (types.size > 2 || notTypes.size) return null; // only plain "$document" exceptions
     rule.action.type = 'allowAllRequests';
     rule.priority = PRIORITY.allowAll;
     cond.resourceTypes = ['main_frame', 'sub_frame'];
@@ -195,21 +197,24 @@ function compileNetwork(text) {
 
 const PROCEDURAL_RE = /:(-abp-|has-text|contains|xpath|matches-|upward|remove|style|watch-attr|min-text-length|others|if\(|if-not|nth-ancestor|spath)/i;
 
-// Safe to put in "<selector>{display:none!important}": balanced quotes/brackets, no braces or comments.
+// Safe to put in "<selector>{display:none!important}": quotes closed, brackets matched by type,
+// no braces, comments or trailing backslash (any of those could swallow the next CSS rule).
 // Returns {ok, topComma}.
 function checkSelector(sel) {
   if (!sel || sel.length > 1000 || /[{}\r\n\u0000-\u001f]|\/\*|\*\//.test(sel)) return { ok: false };
-  let quote = '', depth = 0, topComma = false;
+  const stack = [];
+  let quote = '', topComma = false;
   for (let i = 0; i < sel.length; i++) {
     const ch = sel.charAt(i);
-    if (ch === '\\') { i++; continue; }
+    if (ch === '\\') { if (i === sel.length - 1) return { ok: false }; i++; continue; }
     if (quote) { if (ch === quote) quote = ''; continue; }
     if (ch === '"' || ch === "'") quote = ch;
-    else if (ch === '[' || ch === '(') depth++;
-    else if (ch === ']' || ch === ')') { if (--depth < 0) return { ok: false }; }
-    else if (ch === ',' && depth === 0) topComma = true;
+    else if (ch === '[') stack.push(']');
+    else if (ch === '(') stack.push(')');
+    else if (ch === ']' || ch === ')') { if (stack.pop() !== ch) return { ok: false }; }
+    else if (ch === ',' && !stack.length) topComma = true;
   }
-  return { ok: !quote && depth === 0, topComma };
+  return { ok: !quote && !stack.length, topComma };
 }
 
 function selectorKey(sel) {
@@ -236,7 +241,11 @@ function push(map, key, val) {
   if (a.indexOf(val) === -1) a.push(val);
 }
 
+// Generic rules run on every site: never let one hide the whole page.
+const PAGE_SELECTORS = new Set(['html', 'body', '*', ':root', 'html > body', 'html body']);
+
 function addGeneric(db, sel, topComma) {
+  if (PAGE_SELECTORS.has(sel.toLowerCase())) return;
   const key = topComma ? null : selectorKey(sel);
   if (key) push(db.keyed, key, sel);
   else if (db.complex.indexOf(sel) === -1) db.complex.push(sel);
