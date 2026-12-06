@@ -420,6 +420,12 @@
   "siteSw_frames3p": {
     "message": "Block other sites' frames"
   },
+  "siteSw_nojs": {
+    "message": "No JavaScript on this site"
+  },
+  "siteSw_nocosmetic": {
+    "message": "Don't hide elements on this site"
+  },
   "siteDomains": {
     "message": "Other sites this page uses"
   },

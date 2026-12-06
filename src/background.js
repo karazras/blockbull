@@ -147,7 +147,7 @@ async function syncUserRules() {
   rules.forEach(function (r, i) { r.id = USER_RULE_BASE + i; });
   var old = (await chrome.declarativeNetRequest.getDynamicRules())
     .map(function (r) { return r.id; })
-    .filter(function (id) { return id >= USER_RULE_BASE; });
+    .filter(function (id) { return id >= USER_RULE_BASE && id < USER_RULE_BASE + MAX_USER_RULES; });
   try {
     await chrome.declarativeNetRequest.updateDynamicRules({ removeRuleIds: old, addRules: rules });
   } catch (e) {
@@ -363,10 +363,23 @@ async function cosmeticTarget(sender) {
   if (!s.web) return null;
   var sites = await getSitesOff();
   if (isOffFor(host, sites) || isOffFor(top, sites)) return null;
+  var own = TSBSiteRules.entryFor(await getSiteRules(), top) || {};
+  if (own.nocosmetic) return { skip: true, nojs: own.nojs === true }; // "Don't hide elements on this site"
   var target = { tabId: sender.tab.id };
   if (typeof sender.documentId === 'string') target.documentIds = [sender.documentId];
   else target.frameIds = [sender.frameId];
-  return { host: host, target: target, doc: docState(sender) };
+  return { host: host, target: target, doc: docState(sender), nojs: own.nojs === true };
+}
+
+// Per-site settings, read once and kept until they change.
+var siteRulesCache = null;
+function getSiteRules() {
+  if (!siteRulesCache) {
+    var p = chrome.storage.local.get('siteRules').then(function (r) { return TSBSiteRules.cleanSiteRules(r.siteRules); })
+      .catch(function () { if (siteRulesCache === p) siteRulesCache = null; return {}; });
+    siteRulesCache = p;
+  }
+  return siteRulesCache;
 }
 
 // Per-document bookkeeping: one host request and at most MAX_DOC_TOKENS tokens per page/frame,
@@ -408,6 +421,7 @@ function insertCss(target, css) {
 async function onCssHost(sender) {
   var t = await cosmeticTarget(sender);
   if (!t) return { off: true };
+  if (t.skip) return { off: true, nojs: t.nojs };
   var db = await getCosmeticDb();
   if (!db) return { off: true };
   var forHost = cssForHostCached(db, t.host);
@@ -415,13 +429,13 @@ async function onCssHost(sender) {
     t.doc.hostDone = true;
     await insertCss(t.target, forHost.css);
   }
-  return { off: false, procedural: forHost.procedural };
+  return { off: false, procedural: forHost.procedural, nojs: t.nojs };
 }
 
 async function onCssTokens(sender, tokens) {
   if (!Array.isArray(tokens) || tokens.length > 2000) return;
   var t = await cosmeticTarget(sender);
-  if (!t) return;
+  if (!t || t.skip) return;
   var fresh = [];
   for (var i = 0; i < tokens.length && t.doc.tokens.size < MAX_DOC_TOKENS; i++) {
     var tok = tokens[i];
@@ -539,6 +553,7 @@ setupBadge();
 chrome.storage.onChanged.addListener(function (changes, area) {
   if (area !== 'local') return;
   if (changes.sitesOff) serial(syncSites);
+  if (changes.siteRules) siteRulesCache = null;
   if (changes.siteRules || changes.sitesOff) serial(syncSiteRules);
   if (changes.sitesOff || changes.userFilters) serial(function () { return syncScriptlets(false); });
   if (changes.userFilters) { resetCosmetic(); serial(syncUserRules); }

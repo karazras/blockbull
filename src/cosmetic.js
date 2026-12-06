@@ -79,7 +79,28 @@
     }
   }
 
+  // "No JavaScript on this site": the browser still thinks scripts are on, so it shows <noscript>
+  // content as plain text. Show it as the page meant it (like a browser with JavaScript off would).
+  // Scripts inside stay inert: parsed ones never run, and the page's header forbids them anyway.
+  function showNoscript() {
+    var list = document.querySelectorAll('noscript');
+    for (var i = 0; i < list.length; i++) {
+      var ns = list[i], html = ns.textContent;
+      if (!html || !ns.parentNode) continue;
+      var doc = new DOMParser().parseFromString(html, 'text/html');
+      var frag = document.createDocumentFragment();
+      [doc.head, doc.body].forEach(function (part) {
+        while (part && part.firstChild) frag.appendChild(document.adoptNode(part.firstChild));
+      });
+      ns.replaceWith(frag);
+    }
+  }
+
   send({ type: 'css-host' }).then(function (r) {
+    if (r && r.nojs) {
+      if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', showNoscript, { once: true });
+      else showNoscript();
+    }
     if (!r || r.off) { off = true; return; }
     if (Array.isArray(r.procedural) && r.procedural.length && window.BBProcedural) window.BBProcedural.start(r.procedural);
     if (document.documentElement) start();
