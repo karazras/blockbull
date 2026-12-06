@@ -11,7 +11,8 @@
     "alarms",
     "declarativeNetRequest",
     "scripting",
-    "activeTab"
+    "activeTab",
+    "contextMenus"
   ],
   "host_permissions": [
     "http://*/*",
@@ -46,6 +47,11 @@
         "id": "malware",
         "enabled": true,
         "path": "rules/malware.json"
+      },
+      {
+        "id": "urlclean",
+        "enabled": true,
+        "path": "rules/urlclean.json"
       },
       {
         "id": "cookies",
@@ -149,5 +155,16 @@
   },
   "content_security_policy": {
     "extension_pages": "script-src 'self'; object-src 'none'"
-  }
+  },
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "blocked/blocked.html"
+      ],
+      "matches": [
+        "http://*/*",
+        "https://*/*"
+      ]
+    }
+  ]
 }

@@ -184,6 +184,12 @@
   "list_malware_desc": {
     "message": "Known malware and scam addresses (URLhaus)."
   },
+  "list_urlclean": {
+    "message": "Clean links"
+  },
+  "list_urlclean_desc": {
+    "message": "Removes tracking tags such as utm_source or fbclid from web addresses before the page loads."
+  },
   "list_cookies": {
     "message": "Cookie notices"
   },
@@ -327,5 +333,67 @@
   },
   "list_polish_desc": {
     "message": "EasyList Polish: sites in Polish."
+  },
+  "ctxHide": {
+    "message": "Hide this element…"
+  },
+  "ctxZap": {
+    "message": "Remove this element (until reload)"
+  },
+  "btnZap": {
+    "message": "Remove temporarily"
+  },
+  "btnZapTitle": {
+    "message": "Click things on the page to remove them until you reload. Nothing is saved."
+  },
+  "zapperHint": {
+    "message": "Click anything to remove it until you reload the page. Esc to finish."
+  },
+  "zapperDone": {
+    "message": "Done"
+  },
+  "optNavBackup": {
+    "message": "Backup"
+  },
+  "optBackupLead": {
+    "message": "Save your settings, My filters and sites to a file, or load them from one (for example on another computer). Counters are not included."
+  },
+  "optExport": {
+    "message": "Export to file"
+  },
+  "optImport": {
+    "message": "Import from file"
+  },
+  "optExported": {
+    "message": "Backup saved in your downloads"
+  },
+  "optImported": {
+    "message": "Backup loaded"
+  },
+  "optImportBad": {
+    "message": "That file is not a BlockBull backup"
+  },
+  "optImportConfirm": {
+    "message": "This replaces your current settings, My filters and sites with the ones in the file. Continue?"
+  },
+  "blockedTitle": {
+    "message": "Dangerous site blocked"
+  },
+  "blockedLead": {
+    "message": "BlockBull stopped $HOST$ from opening because it is on the list of sites that spread malware.",
+    "placeholders": {
+      "host": {
+        "content": "$1"
+      }
+    }
+  },
+  "blockedNote": {
+    "message": "List: Malicious URL Blocklist (URLhaus by abuse.ch). If you trust this site you can enter anyway; it stays allowed until you close the browser."
+  },
+  "blockedBack": {
+    "message": "Go back"
+  },
+  "blockedProceed": {
+    "message": "Enter anyway"
   }
 }

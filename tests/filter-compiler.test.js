@@ -224,3 +224,50 @@ test('selectors that could load a file or start another CSS rule are refused', (
   }
   assert.equal(Object.keys(compileCosmetic('example.com##@import url(https://evil.example/x.css)').specific).length, 0);
 });
+
+// ---------- clean links ($removeparam) ----------
+
+function removed(rule) { return rule.action.redirect.transform.queryTransform.removeParams; }
+
+test('removeparam: generic filter strips the parameter from page loads', () => {
+  const [r] = rulesOf('$removeparam=utm_source\n');
+  assert.equal(r.action.type, 'redirect');
+  assert.deepEqual(removed(r), ['utm_source']);
+  assert.equal(r.condition.urlFilter, 'utm_source=');
+  assert.deepEqual(r.condition.resourceTypes, ['main_frame', 'sub_frame']);
+});
+
+test('removeparam: per-site filters for the same parameter merge their domains', () => {
+  const r = rulesOf('||a.com^$removeparam=ref\n||b.com^$removeparam=ref\n||a.com^$removeparam=src\n');
+  assert.equal(r.length, 2);
+  const ref = r.find((x) => removed(x)[0] === 'ref');
+  assert.deepEqual(ref.condition.requestDomains, ['a.com', 'b.com']);
+  assert.equal(ref.condition.urlFilter, 'ref=');
+});
+
+test('removeparam: a site exception keeps the parameter on that site', () => {
+  const [r] = rulesOf('$removeparam=ref\n@@||shop.com^$removeparam=ref\n');
+  assert.deepEqual(r.condition.excludedRequestDomains, ['shop.com']);
+});
+
+test('removeparam: an exception we cannot express drops the rule (never break a site)', () => {
+  assert.equal(rulesOf('$removeparam=ref\n@@/checkout/*$removeparam=ref\n').length, 0);
+  assert.equal(rulesOf('||a.com^$removeparam=ref\n@@||b.com^$removeparam\n')[0].condition.excludedRequestDomains[0], 'b.com');
+});
+
+test('removeparam: regex, negated or empty values are skipped', () => {
+  assert.equal(rulesOf('$removeparam=/^utm_/\n$removeparam=~ref\n$removeparam\n$removeparam=a b\n').length, 0);
+});
+
+test('method option maps to requestMethods', () => {
+  const [r] = rulesOf('||x.com/collect$method=post|~get\n');
+  assert.deepEqual(r.condition.requestMethods, ['post']);
+  assert.deepEqual(r.condition.excludedRequestMethods, ['get']);
+  assert.equal(rulesOf('||x.com/a$method=bogus\n').length, 0);
+});
+
+test('removeparam: exceptions with a path or domain= keep the parameter on that whole site', () => {
+  const r = rulesOf('$removeparam=utm_source\n@@||shop.com/cart?x$removeparam=utm_source\n@@$removeparam=utm_source,domain=b.com\n' +
+    '@@||app.com^$app=foo.exe,removeparam=utm_source\n');
+  assert.deepEqual(r[0].condition.excludedRequestDomains, ['b.com', 'shop.com']);
+});

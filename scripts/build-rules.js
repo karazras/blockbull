@@ -28,6 +28,10 @@ const LISTS = [
     license: 'free to combine and republish (https://pgl.yoyo.org/adservers/)', by: 'Peter Lowe (https://pgl.yoyo.org/)' },
   { id: 'urlhaus', ruleset: 'malware', url: 'https://malware-filter.gitlab.io/malware-filter/urlhaus-filter-agh-online.txt',
     license: 'CC0 / MIT', by: 'curben, data from URLhaus by abuse.ch (https://gitlab.com/malware-filter/urlhaus-filter)' },
+  { id: 'adguard-url', ruleset: 'urlclean', url: 'https://filters.adtidy.org/extension/ublock/filters/17.txt',
+    license: 'GPLv3', by: 'AdGuard (https://github.com/AdguardTeam/AdguardFilters)' },
+  { id: 'blockbull-clean-links', ruleset: 'urlclean', local: 'filters/blockbull-clean-links.txt',
+    license: 'GPLv3', by: 'BlockBull' },
   { id: 'cookies', ruleset: 'cookies', url: 'https://secure.fanboy.co.nz/fanboy-cookiemonster.txt',
     license: 'CC BY 3.0', by: 'The EasyList authors / Fanboy (https://easylist.to/)' },
   { id: 'annoyances', ruleset: 'annoyances', url: 'https://secure.fanboy.co.nz/fanboy-annoyance.txt', without: 'cookies',
@@ -48,6 +52,7 @@ const LISTS = [
 ];
 
 async function load(list, offline) {
+  if (list.local) return fs.readFileSync(path.join(ROOT, list.local), 'utf8'); // our own small lists
   const file = path.join(CACHE, list.id + '.txt');
   if (!offline) {
     const res = await fetch(list.url, { redirect: 'follow' });
@@ -89,7 +94,7 @@ async function main() {
     byRuleset.get(list.ruleset).push(text);
     const title = header(texts[list.id], ['Title']);
     report.push('| ' + (title === '?' ? list.id : title) + ' | ' + header(texts[list.id], ['Version', 'Last modified']) +
-      ' | ' + list.license + ' | ' + list.by + ' | ' + list.url + ' |');
+      ' | ' + list.license + ' | ' + list.by + ' | ' + (list.url || list.local) + ' |');
   }
 
   fs.mkdirSync(OUT, { recursive: true });

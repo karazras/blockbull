@@ -1,0 +1,11 @@
+[Adblock Plus 2.0]
+! Title: BlockBull clean links
+! Version: 2026.12.06
+! License: GPLv3 (same as BlockBull)
+! The standard campaign tags. The AdGuard URL Tracking filter leaves these five on purpose;
+! BlockBull removes them too, because they only tell the site where you clicked the link.
+$removeparam=utm_source
+$removeparam=utm_medium
+$removeparam=utm_campaign
+$removeparam=utm_term
+$removeparam=utm_content

@@ -26,7 +26,9 @@
     media: ['media'], font: ['font'], websocket: ['websocket'], other: ['other'],
     document: ['main_frame', 'sub_frame'], doc: ['main_frame', 'sub_frame']
   };
-  const COSMETIC_ONLY = new Set(['elemhide', 'ehide', 'generichide', 'ghide', 'specifichide', 'shide', 'genericblock']);
+  const PARAM_RE = /^[A-Za-z0-9_.-]{1,100}$/;
+  const METHODS = ['connect', 'delete', 'get', 'head', 'options', 'patch', 'post', 'put'];
+  const COSMETIC_ONLY =new Set(['elemhide', 'ehide', 'generichide', 'ghide', 'specifichide', 'shide', 'genericblock']);
 
   // ---------- helpers ----------
 
@@ -78,7 +80,7 @@
 
     const cond = {};
     const types = new Set(), notTypes = new Set();
-    let important = false, docException = false;
+    let important = false, docException = false, removeParam = '';
 
     for (const raw of sp.options) {
       const neg = raw.charAt(0) === '~';
@@ -115,8 +117,21 @@
         cond.isUrlFilterCaseSensitive = true;
       } else if (key === 'important' && !neg) {
         important = true;
+      } else if (key === 'removeparam' && !neg && !exception) {
+        if (!PARAM_RE.test(val)) return null; // regex, negated or "all parameters": can't express exactly
+        removeParam = val;
+      } else if (key === 'method' && !neg) {
+        const inc = [], exc = [];
+        for (const part of val.toLowerCase().split('|')) {
+          const n = part.charAt(0) === '~';
+          const m = n ? part.slice(1) : part;
+          if (METHODS.indexOf(m) === -1) return null;
+          (n ? exc : inc).push(m);
+        }
+        if (inc.length) cond.requestMethods = inc;
+        if (exc.length) cond.excludedRequestMethods = exc;
       } else {
-        return null; // cosmetic-only, redirect, csp, removeparam, unknown...
+        return null; // cosmetic-only, csp, unknown...
       }
     }
 
@@ -135,17 +150,27 @@
       pattern = '||' + d + '^';
     }
 
-    const host = /^\|\|([a-z0-9.-]+)\^$/i.exec(pattern);
-    if (host && !cond.isUrlFilterCaseSensitive && toDomain(host[1]) && !cond.requestDomains) {
+    const host = /^\|\|([a-z0-9.-]+)\^?$/i.exec(pattern);
+    if (host && (removeParam || pattern.slice(-1) === '^') && !cond.isUrlFilterCaseSensitive && toDomain(host[1]) && !cond.requestDomains) {
       cond.requestDomains = [toDomain(host[1])];
     } else if (pattern) {
-      if (pattern.startsWith('||*')) return null;
+      if (pattern.startsWith('||*') || removeParam) return null; // clean links: only whole sites
       cond.urlFilter = pattern;
+    }
+
+    if (removeParam) {
+      // Clean links: the browser drops the parameter and reloads the address without it.
+      // The urlFilter keeps the rule off addresses that don't carry the parameter at all.
+      cond.urlFilter = removeParam + '=';
+      if (!types.size && !notTypes.size) cond.resourceTypes = ['main_frame', 'sub_frame'];
     }
 
     if (!cond.urlFilter && !cond.requestDomains && !cond.initiatorDomains) return null; // would match everything
 
-    const rule = { priority: PRIORITY.block, action: { type: exception ? 'allow' : 'block' }, condition: cond };
+    const action = removeParam
+      ? { type: 'redirect', redirect: { transform: { queryTransform: { removeParams: [removeParam] } } } }
+      : { type: exception ? 'allow' : 'block' };
+    const rule = { priority: PRIORITY.block, action: action, condition: cond };
     if (docException) {
       if (types.size > 2 || notTypes.size) return null; // only plain "$document" exceptions
       rule.action.type = 'allowAllRequests';
@@ -165,6 +190,38 @@
     return rule;
   }
 
+  // "@@||shop.com^$removeparam=ref" keeps "ref" on shop.com. Exceptions we can't express as
+  // whole sites drop every rule for that parameter (a kept tracker is better than a broken shop).
+  // An empty name ("$removeparam" alone) stands for every parameter.
+  const REMOVEPARAM_RE = /[$,]removeparam(=|,|$)/;
+  function removeparamExceptions(lines) {
+    const sites = new Map(), dropped = new Set();
+    for (const line of lines) {
+      if (!line.startsWith('@@') || !REMOVEPARAM_RE.test(line)) continue;
+      const sp = splitFilter(line.slice(2));
+      const opt = sp && sp.options.find((o) => /^removeparam(=|$)/.test(o));
+      if (!opt) continue;
+      const name = opt.indexOf('=') === -1 ? '' : opt.slice(opt.indexOf('=') + 1);
+      if (name && !PARAM_RE.test(name)) continue; // exception for a regex rule we never made
+      if (sp.options.some((o) => /^app=/.test(o))) continue; // for a desktop app, not the browser
+      // Keep the parameter on the whole site named by the pattern or by domain= (broader than
+      // the exception, so it can only keep more parameters, never break the page).
+      const found = [];
+      const m = /^\|\|([^/^*|:?$]+)/.exec(sp.pattern);
+      if (m && toDomain(m[1])) found.push(toDomain(m[1]));
+      const dom = sp.options.find((o) => /^(domain|from)=/.test(o));
+      const list = dom ? parseDomainList(dom.slice(dom.indexOf('=') + 1), '|') : null;
+      if (list) list.inc.forEach((d) => found.push(d));
+      if (found.length) {
+        if (!sites.has(name)) sites.set(name, []);
+        found.forEach((d) => sites.get(name).push(d));
+      } else if (!(m || dom)) {
+        dropped.add(name); // no site at all: e.g. "@@/login?$removeparam=x"
+      } // a site we can't express ("archive.*"): ignored
+    }
+    return { sites, dropped };
+  }
+
   function compileNetwork(text) {
     const lines = String(text || '').split(/\r?\n/).map((l) => l.trim());
     const bad = new Set();
@@ -173,15 +230,23 @@
     const stats = { total: 0, converted: 0, skipped: 0 };
     const merged = new Map();  // condition-without-domains -> rule with requestDomains set
     const singles = new Map(); // dedupe
+    const keep = removeparamExceptions(lines);
     for (const line of lines) {
       if (!line || line.charAt(0) === '!' || line.charAt(0) === '[' || isCosmeticLine(line)) continue;
       stats.total++;
       if (/[$,]badfilter(,|$)/.test(line) || bad.has(normalizeKey(line))) { stats.skipped++; continue; }
+      if (line.startsWith('@@') && REMOVEPARAM_RE.test(line)) { stats.converted++; continue; } // read by removeparamExceptions
       const rule = convertNetwork(line);
       if (!rule) { stats.skipped++; continue; }
-      stats.converted++;
       const c = rule.condition;
-      if (c.requestDomains && !c.urlFilter) {
+      if (rule.action.type === 'redirect' && rule.action.redirect.transform) {
+        const name = rule.action.redirect.transform.queryTransform.removeParams[0];
+        if (keep.dropped.has(name) || keep.dropped.has('')) { stats.skipped++; continue; }
+        const ex = [...(keep.sites.get(name) || []), ...(keep.sites.get('') || [])];
+        if (ex.length) c.excludedRequestDomains = [...new Set([...(c.excludedRequestDomains || []), ...ex])].sort();
+      }
+      stats.converted++;
+      if (c.requestDomains && (!c.urlFilter || rule.action.type === 'redirect')) {
         const { requestDomains, ...rest } = c;
         const key = JSON.stringify([rule.priority, rule.action, rest]);
         let m = merged.get(key);

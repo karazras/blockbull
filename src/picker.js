@@ -1,13 +1,19 @@
 /*
- * Element picker, injected by the service worker into the active tab when you press
- * "Hide an element" in the popup. Move the mouse to highlight, click to choose,
- * then confirm: the element is hidden now and a "site##selector" line is added to My filters.
- * Esc or "Cancel" closes it. The UI lives in a closed shadow root so the page can't restyle it.
+ * Element picker, injected by the service worker into the active tab. Three modes, set by the
+ * worker in window.__bbPickerMode just before this file runs:
+ *  - "pick" (popup "Hide an element"): move the mouse to highlight, click to choose, then confirm:
+ *    the element is hidden now and a "site##selector" line is added to My filters.
+ *  - "ctx" (right-click "Hide this element"): same, starting with the element you right-clicked.
+ *  - "zap" (popup "Remove temporarily"): every click removes an element until the page reloads;
+ *    nothing is saved and nothing is sent to the worker.
+ * Esc or the grey button closes it. The UI lives in a closed shadow root so the page can't restyle it.
  */
 (function () {
   'use strict';
   if (window.__bbPicker) return;
   window.__bbPicker = true;
+  var mode = window.__bbPickerMode === 'zap' || window.__bbPickerMode === 'ctx' ? window.__bbPickerMode : 'pick';
+  window.__bbPickerMode = '';
 
   var t = function (key) { return chrome.i18n.getMessage(key) || key; };
   var ID_RE = /^-?[A-Za-z_][A-Za-z0-9_-]*$/;
@@ -40,9 +46,10 @@
   var code = root.querySelector('code');
   var ok = root.querySelector('.ok');
   var no = root.querySelector('.no');
-  hint.textContent = t('pickerHint');
+  hint.textContent = t(mode === 'zap' ? 'zapperHint' : 'pickerHint');
   ok.textContent = t('pickerHide');
-  no.textContent = t('pickerCancel');
+  no.textContent = t(mode === 'zap' ? 'zapperDone' : 'pickerCancel');
+  ok.hidden = mode === 'zap';
 
   var current = null;   // element under the mouse
   var chosen = null;    // { el, selector } after a click
@@ -104,6 +111,16 @@
     if (!e.isTrusted) return; // the page's own scripts can't choose for you
     var el = pageElementAt(e.clientX, e.clientY);
     if (!el) return;
+    if (mode === 'zap') {
+      el.remove();
+      current = null;
+      box.style.display = 'none';
+      return;
+    }
+    choose(el);
+  }
+
+  function choose(el) {
     var sel = selectorFor(el);
     if (!sel || sel.length > MAX_SELECTOR) return;
     chosen = { el: el, selector: sel };
@@ -133,7 +150,7 @@
     blockers.forEach(function (n) { document.removeEventListener(n, block, true); });
     host.remove();
     window.__bbPicker = false;
-    if (cancelled) chrome.runtime.sendMessage({ type: 'picker-cancel' }).catch(function () { /* fine */ });
+    if (cancelled && mode !== 'zap') chrome.runtime.sendMessage({ type: 'picker-cancel' }).catch(function () { /* fine */ });
   }
 
   ok.addEventListener('click', function (e) {
@@ -156,4 +173,11 @@
   document.addEventListener('click', onClick, true);
   document.addEventListener('keydown', onKey, true);
   blockers.forEach(function (n) { document.addEventListener(n, block, true); });
+
+  // Right-click start: cosmetic.js remembered what you right-clicked a moment ago.
+  var ctx = window.__bbCtx;
+  if (mode === 'ctx' && ctx && ctx.el && ctx.el.isConnected && Date.now() - ctx.at < 10000 &&
+      ctx.el !== document.documentElement && ctx.el !== document.body) {
+    choose(ctx.el);
+  }
 })();
