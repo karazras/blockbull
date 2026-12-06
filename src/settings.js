@@ -3,8 +3,12 @@
   'use strict';
   // Filter list groups (one declarativeNetRequest ruleset each, see scripts/build-rules.js) and
   // whether they start switched on. Annoyance lists can hide things people want, so they start off.
-  var LISTS = { ads: true, privacy: true, peterlowe: true, malware: true, cookies: false, annoyances: false };
+  var LISTS = { ads: true, privacy: true, peterlowe: true, malware: true, cookies: false, annoyances: false,
+    germany: false, france: false, italy: false, portuguese: false, dutch: false, polish: false };
   var LIST_IDS = Object.keys(LISTS);
+  // Regional lists, by the browser language that switches them on at install ("es" is already in "ads").
+  var REGIONAL = { de: 'germany', fr: 'france', it: 'italy', pt: 'portuguese', nl: 'dutch', pl: 'polish' };
+  var REGIONAL_IDS = Object.keys(REGIONAL).map(function (k) { return REGIONAL[k]; });
   var DEFAULTS = { ads: true, web: true, drops: true, intervalMin: 15, lists: LISTS };
   var INTERVALS = [5, 10, 15, 30, 60];
   var MAX_USER_FILTERS = 100000; // characters in "My filters"
@@ -32,13 +36,19 @@
     return LIST_IDS.filter(function (id) { return l[id]; });
   }
 
+  // "pt-BR" -> "portuguese"; null when there is no regional list for that language.
+  function listForLanguage(lang) {
+    var code = typeof lang === 'string' ? lang.toLowerCase().split(/[-_]/)[0] : '';
+    return Object.prototype.hasOwnProperty.call(REGIONAL, code) ? REGIONAL[code] : null;
+  }
+
   function cleanUserFilters(text) {
     return typeof text === 'string' ? text.slice(0, MAX_USER_FILTERS) : '';
   }
 
   var api = {
-    DEFAULTS: DEFAULTS, INTERVALS: INTERVALS, LIST_IDS: LIST_IDS, MAX_USER_FILTERS: MAX_USER_FILTERS,
-    clean: clean, enabledLists: enabledLists, cleanUserFilters: cleanUserFilters
+    DEFAULTS: DEFAULTS, INTERVALS: INTERVALS, LIST_IDS: LIST_IDS, REGIONAL_IDS: REGIONAL_IDS, MAX_USER_FILTERS: MAX_USER_FILTERS,
+    clean: clean, enabledLists: enabledLists, listForLanguage: listForLanguage, cleanUserFilters: cleanUserFilters
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.TSBSettings = api;

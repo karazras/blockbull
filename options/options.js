@@ -31,9 +31,10 @@
   var meta = {};
   function renderLists() {
     $('web').checked = settings.web;
-    var box = $('listCards');
-    box.textContent = '';
+    $('listCards').textContent = '';
+    $('regionalCards').textContent = '';
     TSBSettings.LIST_IDS.forEach(function (id) {
+      var box = TSBSettings.REGIONAL_IDS.indexOf(id) === -1 ? $('listCards') : $('regionalCards');
       var label = document.createElement('label');
       label.className = 'card' + (settings.web ? '' : ' disabled');
       var text = document.createElement('span');

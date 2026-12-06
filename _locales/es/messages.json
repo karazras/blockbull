@@ -285,5 +285,47 @@
   },
   "optIndependent": {
     "message": "BlockBull es un proyecto independiente, sin relación con Twitch ni con los autores de las listas. Código abierto con licencia GPL-3.0."
+  },
+  "optRegional": {
+    "message": "Listas regionales"
+  },
+  "optRegionalLead": {
+    "message": "Listas extra para las webs locales de cada país. La del idioma de tu navegador se activa al instalar BlockBull. Las webs en español ya van en \"Anuncios\"."
+  },
+  "list_germany": {
+    "message": "Alemán"
+  },
+  "list_germany_desc": {
+    "message": "EasyList Germany: webs en alemán (Alemania, Austria, Suiza)."
+  },
+  "list_france": {
+    "message": "Francés"
+  },
+  "list_france_desc": {
+    "message": "Liste FR: webs en francés (Francia, Bélgica, Canadá…)."
+  },
+  "list_italy": {
+    "message": "Italiano"
+  },
+  "list_italy_desc": {
+    "message": "EasyList Italy: webs en italiano."
+  },
+  "list_portuguese": {
+    "message": "Portugués"
+  },
+  "list_portuguese_desc": {
+    "message": "EasyList Portuguese: webs de Portugal y Brasil."
+  },
+  "list_dutch": {
+    "message": "Neerlandés"
+  },
+  "list_dutch_desc": {
+    "message": "EasyList Dutch: webs de Países Bajos y Bélgica."
+  },
+  "list_polish": {
+    "message": "Polaco"
+  },
+  "list_polish_desc": {
+    "message": "EasyList Polish: webs en polaco."
   }
 }

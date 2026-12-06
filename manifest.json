@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "__MSG_extName__",
   "short_name": "BlockBull",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "description": "__MSG_extDesc__",
   "default_locale": "en",
   "minimum_chrome_version": "121",
@@ -56,6 +56,36 @@
         "id": "annoyances",
         "enabled": false,
         "path": "rules/annoyances.json"
+      },
+      {
+        "id": "germany",
+        "enabled": false,
+        "path": "rules/germany.json"
+      },
+      {
+        "id": "france",
+        "enabled": false,
+        "path": "rules/france.json"
+      },
+      {
+        "id": "italy",
+        "enabled": false,
+        "path": "rules/italy.json"
+      },
+      {
+        "id": "portuguese",
+        "enabled": false,
+        "path": "rules/portuguese.json"
+      },
+      {
+        "id": "dutch",
+        "enabled": false,
+        "path": "rules/dutch.json"
+      },
+      {
+        "id": "polish",
+        "enabled": false,
+        "path": "rules/polish.json"
       }
     ]
   },

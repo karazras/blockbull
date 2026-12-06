@@ -7,7 +7,8 @@ const S = require('../src/settings.js');
 
 test('defaults: ad, tracker, ad-server and malware lists on; cookies and annoyances off', () => {
   const s = S.clean(null);
-  assert.deepEqual(s.lists, { ads: true, privacy: true, peterlowe: true, malware: true, cookies: false, annoyances: false });
+  assert.deepEqual(s.lists, { ads: true, privacy: true, peterlowe: true, malware: true, cookies: false, annoyances: false,
+    germany: false, france: false, italy: false, portuguese: false, dutch: false, polish: false });
   assert.deepEqual(S.enabledLists(s), ['ads', 'privacy', 'peterlowe', 'malware']);
 });
 
@@ -60,4 +61,15 @@ test('every text used by the extension exists in both languages', () => {
   }
   for (const id of S.LIST_IDS) { keys.add('list_' + id); keys.add('list_' + id + '_desc'); }
   for (const k of keys) assert.ok(en[k], 'missing text: ' + k);
+});
+
+test('regional list for the browser language', () => {
+  assert.equal(S.listForLanguage('de'), 'germany');
+  assert.equal(S.listForLanguage('pt-BR'), 'portuguese');
+  assert.equal(S.listForLanguage('fr_CA'), 'france');
+  assert.equal(S.listForLanguage('es'), null);   // Spanish is already in the "ads" list
+  assert.equal(S.listForLanguage('en-US'), null);
+  assert.equal(S.listForLanguage('__proto__'), null);
+  assert.equal(S.listForLanguage(undefined), null);
+  for (const id of S.REGIONAL_IDS) assert.ok(S.LIST_IDS.includes(id) && S.DEFAULTS.lists[id] === false, id);
 });

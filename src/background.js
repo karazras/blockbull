@@ -328,8 +328,15 @@ async function addPicked(sender, selector) {
 chrome.runtime.onInstalled.addListener(function () {
   serial(async function () {
     var r = await chrome.storage.local.get(['settings', 'stats']);
+    var settings = TSBSettings.clean(r.settings);
+    // First time with filter lists (new install or update from before 1.3): switch on the
+    // regional list for the browser's language, e.g. EasyList Germany for German.
+    if (!r.settings || !r.settings.lists) {
+      var regional = TSBSettings.listForLanguage(chrome.i18n.getUILanguage());
+      if (regional) settings.lists[regional] = true;
+    }
     await chrome.storage.local.set({
-      settings: TSBSettings.clean(r.settings),
+      settings: settings,
       stats: r.stats || { ads: 0, drops: 0 }
     });
   }).then(function () { return serial(schedule); })
