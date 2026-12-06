@@ -17,7 +17,34 @@
     try { return new URL('http://' + s + '/').hostname; } catch (e) { return ''; }
   }
 
-  const PRIORITY = { block: 10, allow: 10, allowAll: 20, important: 30 };
+  // A stub redirect must beat the block of the same filter, and a list exception must beat both.
+  const PRIORITY = { block: 10, redirect: 11, allow: 12, allowAll: 20, important: 30 };
+
+  // Stubs bundled in resources/ (written for BlockBull), by the names lists use for them.
+  const STUBS = {
+    'noop.js': ['noop.js', 'noopjs', 'abp-resource:blank-js'],
+    'noop.html': ['noop.html', 'noopframe', 'abp-resource:blank-html'],
+    'noop.txt': ['noop.txt', 'nooptext', 'abp-resource:blank-text'],
+    'noop.css': ['noop.css', 'noopcss', 'abp-resource:blank-css'],
+    'noop.json': ['noop.json', 'noopjson'],
+    '1x1.gif': ['1x1.gif', '1x1-transparent.gif', 'abp-resource:1x1-transparent-gif'],
+    '2x2.png': ['2x2.png', '2x2-transparent.png', 'abp-resource:2x2-transparent-png'],
+    '3x2.png': ['3x2.png', '3x2-transparent.png', 'abp-resource:3x2-transparent-png'],
+    '32x32.png': ['32x32.png', '32x32-transparent.png', 'abp-resource:32x32-transparent-png'],
+    'googletagmanager_gtm.js': ['googletagmanager_gtm.js', 'googletagmanager.com/gtm.js'],
+    'google-analytics_analytics.js': ['google-analytics_analytics.js', 'google-analytics.com/analytics.js'],
+    'google-analytics_ga.js': ['google-analytics_ga.js', 'google-analytics.com/ga.js'],
+    'googletagservices_gpt.js': ['googletagservices_gpt.js', 'googletagservices.com/gpt.js'],
+    'googlesyndication_adsbygoogle.js': ['googlesyndication_adsbygoogle.js', 'googlesyndication.com/adsbygoogle.js'],
+    'amazon_apstag.js': ['amazon_apstag.js'],
+    'scorecardresearch_beacon.js': ['scorecardresearch_beacon.js', 'scorecardresearch.com/beacon.js'],
+    'prebid-ads.js': ['prebid-ads.js'],
+    'fuckadblock.js': ['fuckadblock.js-3.2.0', 'nofab']
+  };
+  const STUB_BY_NAME = {};
+  Object.keys(STUBS).forEach((file) => STUBS[file].forEach((n) => { STUB_BY_NAME[n] = file; }));
+  const STUB_TYPES = { js: ['script'], html: ['sub_frame'], txt: ['xmlhttprequest', 'other'], json: ['xmlhttprequest', 'other'],
+    css: ['stylesheet'], gif: ['image'], png: ['image'] };
 
   const TYPE_MAP = {
     script: ['script'], image: ['image'], stylesheet: ['stylesheet'], css: ['stylesheet'],
@@ -80,7 +107,7 @@
 
     const cond = {};
     const types = new Set(), notTypes = new Set();
-    let important = false, docException = false, removeParam = '';
+    let important = false, docException = false, removeParam = '', stub = '';
 
     for (const raw of sp.options) {
       const neg = raw.charAt(0) === '~';
@@ -117,6 +144,11 @@
         cond.isUrlFilterCaseSensitive = true;
       } else if (key === 'important' && !neg) {
         important = true;
+      } else if ((key === 'redirect' || key === 'rewrite') && !neg && !exception) {
+        const name = key === 'redirect' ? val.replace(/:\d+$/, '') : val;
+        if (key === 'rewrite' && name.indexOf('abp-resource:') !== 0) return null;
+        if (!Object.prototype.hasOwnProperty.call(STUB_BY_NAME, name)) return null; // no stub of ours: skip, never just block
+        stub = STUB_BY_NAME[name];
       } else if (key === 'removeparam' && !neg && !exception) {
         if (!PARAM_RE.test(val)) return null; // regex, negated or "all parameters": can't express exactly
         removeParam = val;
@@ -187,6 +219,10 @@
       if (exception) rule.priority = PRIORITY.allow;
     }
     if (important) rule.priority = PRIORITY.important;
+    if (stub) {
+      if (removeParam || docException) return null;
+      rule.stub = stub;
+    }
     return rule;
   }
 
@@ -238,6 +274,16 @@
       if (line.startsWith('@@') && REMOVEPARAM_RE.test(line)) { stats.converted++; continue; } // read by removeparamExceptions
       const rule = convertNetwork(line);
       if (!rule) { stats.skipped++; continue; }
+      if (rule.stub) {
+        // "$redirect": the block stays, and a slightly stronger rule serves the stub instead.
+        const file = rule.stub;
+        delete rule.stub;
+        const cond = JSON.parse(JSON.stringify(rule.condition));
+        if (!cond.resourceTypes) { cond.resourceTypes = STUB_TYPES[file.split('.').pop()]; delete cond.excludedResourceTypes; }
+        const red = { priority: rule.priority === PRIORITY.important ? PRIORITY.important + 1 : PRIORITY.redirect,
+          action: { type: 'redirect', redirect: { extensionPath: '/resources/' + file } }, condition: cond };
+        singles.set(JSON.stringify(red), red);
+      }
       const c = rule.condition;
       if (rule.action.type === 'redirect' && rule.action.redirect.transform) {
         const name = rule.action.redirect.transform.queryTransform.removeParams[0];
@@ -294,6 +340,151 @@
     return { ok: !quote && !stack.length, topComma };
   }
 
+  // ---------- procedural hiding filters ----------
+  // "div.post:has-text(Sponsored)", "span:has-text(Ad):upward(2)", ".x:remove()"...: things CSS can't say.
+  // Parsed here into { sel, tasks: [[op, arg], ...], action } and run in the page by src/procedural.js.
+  // Anything unknown or unsafe makes the whole filter null (skipped).
+
+  const PROC_ALIAS = {
+    'has-text': 'has-text', 'contains': 'has-text', '-abp-contains': 'has-text',
+    'has': 'has', '-abp-has': 'has', 'if': 'has', 'not': 'not', 'if-not': 'not',
+    'upward': 'upward', 'nth-ancestor': 'upward',
+    'matches-css': 'matches-css', 'matches-css-before': 'matches-css', 'matches-css-after': 'matches-css',
+    'min-text-length': 'min-text-length', 'matches-path': 'matches-path', 'xpath': 'xpath',
+    'remove': 'remove', 'style': 'style'
+  };
+  const PROC_NAME_RE = /^:(-abp-[a-z-]+|[a-z-]+)\(/;
+  const ANY_PROC_RE = /:(-abp-[a-z-]+|has-text|contains|upward|nth-ancestor|matches-css(-before|-after)?|min-text-length|matches-path|xpath|remove|style|if|if-not|others|watch-attr|matches-attr|matches-prop|matches-media)\(/;
+
+  // Index of the ")" closing the "(" at open, honouring quotes and escapes; -1 if unbalanced.
+  function closeParen(s, open) {
+    let depth = 0, quote = '';
+    for (let i = open; i < s.length; i++) {
+      const ch = s.charAt(i);
+      if (ch === '\\') { i++; continue; }
+      if (quote) { if (ch === quote) quote = ''; continue; }
+      if (ch === '"' || ch === "'") quote = ch;
+      else if (ch === '(') depth++;
+      else if (ch === ')') { depth--; if (depth === 0) return i; }
+    }
+    return -1;
+  }
+
+  // Is the ":name(" at i procedural? :has/:not only when there is procedural syntax inside.
+  function procAt(s, i) {
+    const m = PROC_NAME_RE.exec(s.slice(i));
+    if (!m) return null;
+    const name = m[1];
+    if (!PROC_ALIAS[name]) return ANY_PROC_RE.test(':' + name + '(') ? { name: '', bad: true } : null;
+    const open = i + m[0].length - 1;
+    const close = closeParen(s, open);
+    if (close === -1) return { name: '', bad: true };
+    const arg = s.slice(open + 1, close);
+    if ((name === 'has' || name === 'not') && !ANY_PROC_RE.test(arg)) return null; // native CSS
+    return { name: PROC_ALIAS[name], raw: name, arg: arg, end: close + 1 };
+  }
+
+  // First top-level procedural operator from position from; -1 when none.
+  function findProc(s, from) {
+    let depth = 0, quote = '';
+    for (let i = from; i < s.length; i++) {
+      const ch = s.charAt(i);
+      if (ch === '\\') { i++; continue; }
+      if (quote) { if (ch === quote) quote = ''; continue; }
+      if (ch === '"' || ch === "'") quote = ch;
+      else if (ch === '[' || ch === '(') depth++;
+      else if (ch === ']' || ch === ')') depth--;
+      else if (ch === ':' && depth === 0 && procAt(s, i)) return i;
+    }
+    return -1;
+  }
+
+  function validRegexOrText(s) {
+    if (!s || s.length > 500) return false;
+    const m = /^\/(.+)\/([imsu]*)$/.exec(s);
+    if (!m) return true;
+    try { new RegExp(m[1], m[2]); return true; } catch (e) { return false; }
+  }
+
+  // "overflow: auto !important; position: static" -> [[prop, value, important]], null if unsafe.
+  function parseStyle(text) {
+    if (!text || text.length > 500 || /[{}<>@\\]|\/\*|url\s*\(|image-set|image\s*\(|expression|javascript:/i.test(text)) return null;
+    const out = [];
+    for (const part of text.split(';')) {
+      if (!part.trim()) continue;
+      const m = /^\s*(-?[a-z][a-z-]*)\s*:\s*([^;]+?)\s*(!\s*important)?\s*$/i.exec(part);
+      if (!m) return null;
+      out.push([m[1].toLowerCase(), m[2], !!m[3]]);
+    }
+    return out.length ? out : null;
+  }
+
+  function parseTask(op, arg, depth) {
+    switch (op.name) {
+      case 'has-text':
+      case 'matches-path':
+        return validRegexOrText(arg) ? [op.name, arg] : null;
+      case 'has':
+      case 'not': {
+        const sub = parseProceduralAt(arg.trim(), depth + 1, true);
+        return sub ? [op.name, sub] : null;
+      }
+      case 'upward': {
+        const a = arg.trim();
+        if (/^\d+$/.test(a)) { const n = Number(a); return n >= 1 && n <= 256 ? ['upward', n] : null; }
+        return op.raw === 'upward' && checkSelector(a).ok ? ['upward', a] : null;
+      }
+      case 'matches-css': {
+        const m = /^\s*([a-z-]+)\s*:\s*(.+?)\s*$/i.exec(arg);
+        if (!m || !validRegexOrText(m[2])) return null;
+        const pseudo = op.raw === 'matches-css-before' ? '::before' : op.raw === 'matches-css-after' ? '::after' : '';
+        return ['matches-css', [pseudo, m[1].toLowerCase(), m[2]]];
+      }
+      case 'min-text-length': {
+        const n = Number(arg.trim());
+        return Number.isInteger(n) && n > 0 && n < 1e6 ? ['min-text-length', n] : null;
+      }
+      case 'xpath':
+        return arg && arg.length <= 1000 ? ['xpath', arg] : null;
+      default:
+        return null;
+    }
+  }
+
+  function parseProceduralAt(raw, depth, inner) {
+    if (depth > 4 || !raw || raw.length > 1000 || /[{}\r\n]/.test(raw)) return null;
+    let i = findProc(raw, 0);
+    const sel = (i === -1 ? raw : raw.slice(0, i)).trim();
+    if (sel && !checkSelector(sel).ok) return null;
+    const out = { sel: sel, tasks: [], action: null };
+    if (i === -1) return inner ? out : null; // nothing procedural
+    while (i < raw.length) {
+      if (out.action) return null; // :remove()/:style() must be last
+      const op = procAt(raw, i);
+      if (op) {
+        if (op.bad) return null;
+        if (op.name === 'remove') { if (op.arg.trim()) return null; out.action = ['remove']; }
+        else if (op.name === 'style') { const st = parseStyle(op.arg); if (!st) return null; out.action = ['style', st]; }
+        else { const t = parseTask(op, op.arg, depth); if (!t) return null; out.tasks.push(t); }
+        i = op.end;
+        continue;
+      }
+      // CSS after an operator: only "> x", "+ x", "~ x" or " x" (descendants), run from each match
+      const next = findProc(raw, i);
+      const css = (next === -1 ? raw.slice(i) : raw.slice(i, next));
+      if (!/^\s|^[>+~]/.test(css) || !css.trim() || !checkSelector(css.trim()).ok) return null;
+      out.tasks.push(['spath', css.trim()]);
+      i = next === -1 ? raw.length : next;
+    }
+    if (!out.sel && !out.tasks.length) return null;
+    if (!out.sel && !inner && out.tasks[0][0] !== 'xpath' && out.tasks[0][0] !== 'matches-path') return null;
+    return out;
+  }
+
+  function parseProcedural(raw) {
+    return parseProceduralAt(String(raw || '').trim(), 0, false);
+  }
+
   function selectorKey(sel) {
     const m = /^(?:[a-zA-Z][a-zA-Z0-9-]*)?([.#])(-?[A-Za-z_][A-Za-z0-9_-]*)/.exec(sel);
     if (!m || sel.charAt(m[0].length) === '\\') return null;
@@ -310,7 +501,7 @@
   }
 
   function emptyDb() {
-    return { keyed: {}, complex: [], specific: {}, except: {}, genericHide: [], elemHide: [], unhide: [] };
+    return { keyed: {}, complex: [], specific: {}, except: {}, procedural: {}, genericHide: [], elemHide: [], unhide: [] };
   }
 
   function push(map, key, val) {
@@ -358,11 +549,12 @@
       }
 
       const m = /^([^\s/|$#@]*)#(@)?([?$%])?#(.+)$/.exec(line);
-      if (!m || m[3]) continue; // procedural (#?#), snippets (#$#), raw JS (#%#)
+      if (!m || (m[3] && m[3] !== '?')) continue; // snippets (#$#), raw JS (#%#)
       const exception = !!m[2];
       const sel = m[4].trim();
-      if (sel.startsWith('+js(') || sel.charAt(0) === '^' || PROCEDURAL_RE.test(sel)) continue;
-      const chk = checkSelector(sel);
+      if (sel.startsWith('+js(') || sel.charAt(0) === '^') continue;
+      const procedural = m[3] === '?' || PROCEDURAL_RE.test(sel) || ANY_PROC_RE.test(sel);
+      const chk = procedural ? { ok: !!parseProcedural(sel) } : checkSelector(sel);
       if (!chk.ok) continue;
 
       const inc = [], exc = [];
@@ -380,6 +572,7 @@
         else inc.forEach((d) => push(db.except, d, sel));
         continue;
       }
+      if (procedural) { inc.forEach((d) => push(db.procedural, d, sel)); continue; } // site-specific only
       if (inc.length) inc.forEach((d) => push(db.specific, d, sel));
       else addGeneric(db, sel, chk.topComma);
       exc.forEach((d) => push(db.except, d, sel));
@@ -397,6 +590,7 @@
       db.complex.forEach((s) => { if (out.complex.indexOf(s) === -1) out.complex.push(s); });
       for (const [k, v] of Object.entries(db.specific)) v.forEach((s) => push(out.specific, k, s));
       for (const [k, v] of Object.entries(db.except)) v.forEach((s) => push(out.except, k, s));
+      for (const [k, v] of Object.entries(db.procedural || {})) v.forEach((s) => push(out.procedural, k, s));
       db.genericHide.forEach((d) => ghide.add(d));
       db.elemHide.forEach((d) => ehide.add(d));
       db.unhide.forEach((s) => { if (out.unhide.indexOf(s) === -1) out.unhide.push(s); });
@@ -408,7 +602,128 @@
 
   function cosmeticSize(db) {
     return Object.keys(db.keyed).length + db.complex.length + Object.keys(db.specific).length +
-      Object.keys(db.except).length + db.unhide.length + db.genericHide.length + db.elemHide.length;
+      Object.keys(db.except).length + Object.keys(db.procedural || {}).length + db.unhide.length + db.genericHide.length + db.elemHide.length;
+  }
+
+  // ---------- scriptlets ("site##+js(name, args...)") ----------
+  // Names (and uBlock Origin's short aliases) of the scriptlets in src/scriptlets-lib.js.
+  const SCRIPTLETS = {};
+  [
+    ['set-constant', 'set'],
+    ['abort-on-property-read', 'aopr'],
+    ['abort-on-property-write', 'aopw'],
+    ['abort-current-script', 'acs', 'abort-current-inline-script', 'acis'],
+    ['abort-on-stack-trace', 'aost'],
+    ['no-setTimeout-if', 'nostif', 'setTimeout-defuser', 'prevent-setTimeout'],
+    ['no-setInterval-if', 'nosiif', 'setInterval-defuser', 'prevent-setInterval'],
+    ['adjust-setTimeout', 'nano-stb', 'nano-setTimeout-booster'],
+    ['adjust-setInterval', 'nano-sib', 'nano-setInterval-booster'],
+    ['noeval-if', 'prevent-eval-if', 'noeval'],
+    ['addEventListener-defuser', 'aeld', 'prevent-addEventListener'],
+    ['no-window-open-if', 'nowoif', 'window.open-defuser', 'prevent-window-open'],
+    ['no-fetch-if', 'prevent-fetch'],
+    ['no-xhr-if', 'prevent-xhr'],
+    ['json-prune'],
+    ['remove-node-text', 'rmnt'],
+    ['replace-node-text', 'rpnt'],
+    ['remove-attr', 'ra'],
+    ['remove-class', 'rc'],
+    ['remove-cookie', 'cookie-remover'],
+    ['set-local-storage-item'],
+    ['set-session-storage-item']
+  ].forEach((names) => names.forEach((n) => { SCRIPTLETS[n] = names[0]; }));
+
+  // "+js(name, a\, b, 'c, d')" -> [canonical name, "a, b", "c, d"]; null when unknown or malformed.
+  function parseScriptlet(raw) {
+    const s = String(raw || '').trim();
+    if (!s.startsWith('+js(') || s.charAt(s.length - 1) !== ')' || s.length > 4000) return null;
+    const body = s.slice(4, -1);
+    const args = [];
+    let cur = '';
+    for (let i = 0; i < body.length; i++) {
+      const ch = body.charAt(i);
+      if (ch === '\\' && body.charAt(i + 1) === ',') { cur += ','; i++; continue; }
+      if (ch === ',') { args.push(cur); cur = ''; continue; }
+      cur += ch;
+    }
+    args.push(cur);
+    // quoted arguments may hold commas: re-join pieces split inside quotes
+    const joined = [];
+    for (let i = 0; i < args.length; i++) {
+      let a = args[i].trim();
+      const q = a.charAt(0);
+      if ((q === '"' || q === "'") && !(a.length > 1 && a.charAt(a.length - 1) === q)) {
+        let j = i + 1;
+        while (j < args.length && !args[j].trim().endsWith(q)) j++;
+        if (j >= args.length) return null;
+        a = args.slice(i, j + 1).join(',').trim();
+        i = j;
+      }
+      joined.push((q === '"' || q === "'") && a.length > 1 && a.charAt(a.length - 1) === q ? a.slice(1, -1) : a);
+    }
+    const name = SCRIPTLETS[(joined[0] || '').replace(/\.js$/, '')];
+    if (!name || joined.length > 10 || joined.some((a) => a.length > 1000)) return null;
+    return [name].concat(joined.slice(1));
+  }
+
+  // Site scriptlets of a list: { calls: [[name, ...args]], specific: {host: [i]}, except: {host: [i | -1 for all]} }.
+  // Generic ones and "site.*" forms are skipped (they can't be limited to the right pages).
+  function compileScriptlets(text) {
+    const calls = [], index = new Map(), specific = {}, except = {}, off = new Set();
+    const entries = [];
+    for (const rawLine of String(text || '').split(/\r?\n/)) {
+      const line = rawLine.trim();
+      const m = /^([^\s/|$#@]*)#(@)?#(\+js\(.*\))$/.exec(line);
+      if (!m) continue;
+      const exception = !!m[2];
+      const doms = m[1] ? m[1].split(',') : [];
+      if (exception && m[3] === '+js()') {
+        doms.forEach((d) => { const h = toDomain(d); if (h) push(except, h, -1); });
+        continue;
+      }
+      const call = parseScriptlet(m[3]);
+      if (!call) continue;
+      const key = JSON.stringify(call);
+      if (exception && !doms.length) { off.add(key); continue; }
+      entries.push({ exception, doms, call, key });
+    }
+    for (const e of entries) {
+      if (off.has(e.key)) continue;
+      const inc = [], exc = [];
+      let bad = false;
+      for (const part of e.doms) {
+        const neg = part.charAt(0) === '~';
+        const d = toDomain(neg ? part.slice(1) : part);
+        if (!d) { bad = true; break; }
+        (neg ? exc : inc).push(d);
+      }
+      if (bad || (!e.exception && !inc.length)) continue;
+      let i = index.get(e.key);
+      if (i === undefined) {
+        if (e.exception) { i = -2; } else { i = calls.length; calls.push(e.call); index.set(e.key, i); }
+      }
+      if (e.exception) {
+        if (i === -2) { i = calls.length; calls.push(e.call); index.set(e.key, i); } // an exception for a call seen later
+        inc.forEach((d) => push(except, d, i));
+        continue;
+      }
+      inc.forEach((d) => push(specific, d, i));
+      exc.forEach((d) => push(except, d, i));
+    }
+    // drop calls only exceptions refer to
+    const used = new Set();
+    Object.values(specific).forEach((a) => a.forEach((i) => used.add(i)));
+    const remap = new Map(), kept = [];
+    calls.forEach((c, i) => { if (used.has(i)) { remap.set(i, kept.length); kept.push(c); } });
+    const fix = (map) => {
+      const out = {};
+      for (const [h, a] of Object.entries(map)) {
+        const b = a.filter((i) => i === -1 || remap.has(i)).map((i) => (i === -1 ? -1 : remap.get(i)));
+        if (b.length) out[h] = b;
+      }
+      return out;
+    };
+    return { calls: kept, specific: fix(specific), except: fix(except) };
   }
 
   // For the "My filters" box: how many lines block requests, how many hide things, and which are not understood.
@@ -424,7 +739,7 @@
     return out;
   }
 
-  const api = { compileNetwork, compileCosmetic, mergeCosmetic, analyzeFilters, checkSelector, selectorKey, PRIORITY };
+  const api = { compileNetwork, compileCosmetic, mergeCosmetic, analyzeFilters, checkSelector, selectorKey, parseProcedural, parseStyle, parseScriptlet, compileScriptlets, SCRIPTLETS, PRIORITY, STUBS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.BBFilters = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

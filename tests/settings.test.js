@@ -5,11 +5,11 @@ const fs = require('node:fs');
 const path = require('node:path');
 const S = require('../src/settings.js');
 
-test('defaults: ad, tracker, ad-server, malware and clean-link lists on; cookies and annoyances off', () => {
+test('defaults: ad, uBlock, tracker, ad-server, malware and clean-link lists on; cookies and annoyances off', () => {
   const s = S.clean(null);
-  assert.deepEqual(s.lists, { ads: true, privacy: true, peterlowe: true, malware: true, urlclean: true, cookies: false, annoyances: false,
+  assert.deepEqual(s.lists, { ads: true, ublock: true, privacy: true, peterlowe: true, malware: true, urlclean: true, cookies: false, annoyances: false,
     germany: false, france: false, italy: false, portuguese: false, dutch: false, polish: false });
-  assert.deepEqual(S.enabledLists(s), ['ads', 'privacy', 'peterlowe', 'malware', 'urlclean']);
+  assert.deepEqual(S.enabledLists(s), ['ads', 'ublock', 'privacy', 'peterlowe', 'malware', 'urlclean']);
 });
 
 test('lists: unknown ids and non-boolean values are dropped', () => {
@@ -23,7 +23,7 @@ test('old settings without lists keep working', () => {
   const s = S.clean({ ads: false, web: true, drops: false, intervalMin: 30 });
   assert.equal(s.ads, false);
   assert.equal(s.intervalMin, 30);
-  assert.equal(S.enabledLists(s).length, 5);
+  assert.equal(S.enabledLists(s).length, 6);
 });
 
 test('user filters: only strings, capped in size', () => {
