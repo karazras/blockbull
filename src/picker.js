@@ -91,7 +91,7 @@
   }
 
   function onMove(e) {
-    if (chosen) return;
+    if (chosen || !e.isTrusted) return;
     var el = pageElementAt(e.clientX, e.clientY);
     if (el && el !== current) { current = el; place(el); }
   }
@@ -101,6 +101,7 @@
     e.preventDefault();
     e.stopPropagation();
     e.stopImmediatePropagation();
+    if (!e.isTrusted) return; // the page's own scripts can't choose for you
     var el = pageElementAt(e.clientX, e.clientY);
     if (!el) return;
     var sel = selectorFor(el);
@@ -135,8 +136,8 @@
     if (cancelled) chrome.runtime.sendMessage({ type: 'picker-cancel' }).catch(function () { /* fine */ });
   }
 
-  ok.addEventListener('click', function () {
-    if (!chosen) return;
+  ok.addEventListener('click', function (e) {
+    if (!chosen || !e.isTrusted) return;
     ok.disabled = true;
     var sel = chosen.selector;
     try { document.querySelectorAll(sel).forEach(function (n) { n.style.setProperty('display', 'none', 'important'); }); } catch (e) { /* bad selector */ }
@@ -146,7 +147,7 @@
       setTimeout(function () { close(false); }, 1200);
     }).catch(function () { close(false); });
   });
-  no.addEventListener('click', function () { close(true); });
+  no.addEventListener('click', function (e) { if (e.isTrusted) close(true); });
 
   // the bar itself takes clicks; the overlay host lets the mouse reach the page
   host.style.pointerEvents = 'none';

@@ -213,3 +213,14 @@ test('non-ASCII domains become punycode; paths or backslashes inside them are re
   assert.deepEqual(ok[0].condition.requestDomains, ['xn--bcher-kva.de']);
   assert.equal(compileCosmetic('bü.com/x.org##.ad').specific['x.org'], undefined);
 });
+
+test('selectors that could load a file or start another CSS rule are refused', () => {
+  const { checkSelector } = require('../src/filter-compiler.js');
+  for (const bad of ['@import url(https://evil.example/x.css)', 'a;b', 'div:has(url(x))', '.x, image-set(y)']) {
+    assert.equal(checkSelector(bad).ok, false, bad);
+  }
+  for (const good of ['a[href*="url(x)"]', 'img[src^="https://ads.example/"]', '.image-banner', 'a[href*="@"]']) {
+    assert.equal(checkSelector(good).ok, true, good);
+  }
+  assert.equal(Object.keys(compileCosmetic('example.com##@import url(https://evil.example/x.css)').specific).length, 0);
+});
