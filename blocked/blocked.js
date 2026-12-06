@@ -19,7 +19,8 @@
   $('lead').textContent = t('blockedLead', [url ? url.hostname : '?']);
   $('url').textContent = url ? url.href : '';
   $('url').hidden = !url;
-  $('proceed').hidden = !url;
+  // inside a frame another page could hide what this button does, so it only works as a whole tab
+  $('proceed').hidden = !url || window.top !== window;
 
   $('back').addEventListener('click', function () {
     if (history.length > 1) { history.back(); return; }

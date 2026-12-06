@@ -393,3 +393,10 @@ test('scriptlets: every name the compiler accepts exists in the library', () => 
   for (const name of new Set(Object.values(SCRIPTLETS))) assert.equal(typeof lib[name], 'function', name);
   delete global.window; delete global.document;
 });
+
+test('procedural: regexes that can freeze the page are refused', () => {
+  assert.deepEqual(compileCosmetic('a.com##div:has-text(/(a+)+$/)').procedural, {});
+  assert.deepEqual(compileCosmetic('a.com##div:has-text(/(\w*)*x/)').procedural, {});
+  assert.deepEqual(compileCosmetic('a.com##div:has-text(/' + 'a'.repeat(201) + '/)').procedural, {});
+  assert.deepEqual(compileCosmetic('a.com##div:has-text(/^Promo(ted)?$/)').procedural, { 'a.com': ['div:has-text(/^Promo(ted)?$/)'] });
+});

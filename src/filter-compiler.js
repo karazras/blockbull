@@ -399,10 +399,13 @@
     return -1;
   }
 
+  // A repeated group that itself repeats, like (a+)+ or (\w*)*, can freeze the page on long text.
+  const NESTED_REPEAT_RE = /\((?:[^()\\]|\\.)*[+*}](?:[^()\\]|\\.)*\)[+*{]/;
   function validRegexOrText(s) {
     if (!s || s.length > 500) return false;
     const m = /^\/(.+)\/([imsu]*)$/.exec(s);
     if (!m) return true;
+    if (m[1].length > 200 || NESTED_REPEAT_RE.test(m[1])) return false;
     try { new RegExp(m[1], m[2]); return true; } catch (e) { return false; }
   }
 

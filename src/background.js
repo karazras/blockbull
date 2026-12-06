@@ -211,7 +211,10 @@ async function scriptletExcludes() {
   return TSBSiteRules.matchPatterns(hosts).concat(['*://twitch.tv/*', '*://*.twitch.tv/*']);
 }
 
-async function syncScriptlets() {
+// full = re-register everything (after install/update, when the shard files may have changed).
+// Otherwise only the shards of lists switched on/off are added/removed, and the rest just get the
+// new excluded sites: registering ~36,000 site patterns takes about 2 s, updating them ~60 ms.
+async function syncScriptlets(full) {
   var s = await getSettings();
   var on = s.web ? TSBSettings.enabledLists(s) : [];
   var meta = await fetchJson('lists.json');
@@ -231,10 +234,18 @@ async function syncScriptlets() {
     });
   }
   var old = (await chrome.scripting.getRegisteredContentScripts())
-    .map(function (c) { return c.id; })
-    .filter(function (id) { return id.indexOf(SCRIPTLET_PREFIX) === 0; });
-  if (old.length) await chrome.scripting.unregisterContentScripts({ ids: old });
-  if (want.length) await chrome.scripting.registerContentScripts(want);
+    .filter(function (c) { return c.id.indexOf(SCRIPTLET_PREFIX) === 0; });
+  var wantIds = want.map(function (w) { return w.id; });
+  var keep = full === true ? [] : old.filter(function (c) { return wantIds.indexOf(c.id) !== -1; });
+  var keepIds = keep.map(function (c) { return c.id; });
+  var drop = old.filter(function (c) { return keepIds.indexOf(c.id) === -1; }).map(function (c) { return c.id; });
+  var add = want.filter(function (w) { return keepIds.indexOf(w.id) === -1; });
+  var same = function (a, b) { return (a || []).slice().sort().join() === b.slice().sort().join(); };
+  var update = keep.filter(function (c) { return !same(c.excludeMatches, exclude); })
+    .map(function (c) { return { id: c.id, excludeMatches: exclude }; });
+  if (drop.length) await chrome.scripting.unregisterContentScripts({ ids: drop });
+  if (update.length) await chrome.scripting.updateContentScripts(update);
+  if (add.length) await chrome.scripting.registerContentScripts(add);
 }
 
 // ---------- malware warning page ----------
@@ -276,9 +287,14 @@ async function syncMalwarePage() {
 
 // "Enter anyway" from the warning page: lets that site through until the browser is closed.
 async function proceedToMalware(sender, href) {
-  var page = chrome.runtime.getURL('blocked/blocked.html');
-  if (!sender.tab || typeof sender.tab.id !== 'number' || typeof sender.url !== 'string' || sender.url.indexOf(page) !== 0) return false;
+  // Only the warning page itself, as the whole tab (not framed by another page), and only for the
+  // address it shows: the one after "#" in its own URL.
+  var page = parse(sender.url);
+  if (!sender.tab || typeof sender.tab.id !== 'number' || sender.frameId !== 0 || !page ||
+      page.protocol !== 'chrome-extension:' || page.pathname !== '/blocked/blocked.html') return false;
   var u = parse(href);
+  var shown = parse(sender.url.slice(sender.url.indexOf('#') + 1));
+  if (!u || !shown || shown.href !== u.href) return false;
   if (!u || (u.protocol !== 'http:' && u.protocol !== 'https:')) return false;
   var host = TSBWeb.normalizeHost(u.hostname);
   var domains = await getMalwareDomains();
@@ -513,7 +529,7 @@ chrome.runtime.onInstalled.addListener(function () {
     .then(function () { return serial(syncUserRules); })
     .then(function () { return serial(syncMalwarePage); })
     .then(function () { return serial(syncSiteRules); })
-    .then(function () { return serial(syncScriptlets); });
+    .then(function () { return serial(function () { return syncScriptlets(true); }); });
 });
 
 chrome.runtime.onStartup.addListener(function () { serial(ensureAlarm); serial(syncRulesets); });
@@ -524,14 +540,14 @@ chrome.storage.onChanged.addListener(function (changes, area) {
   if (area !== 'local') return;
   if (changes.sitesOff) serial(syncSites);
   if (changes.siteRules || changes.sitesOff) serial(syncSiteRules);
-  if (changes.sitesOff || changes.userFilters) serial(syncScriptlets);
+  if (changes.sitesOff || changes.userFilters) serial(function () { return syncScriptlets(false); });
   if (changes.userFilters) { resetCosmetic(); serial(syncUserRules); }
   if (!changes.settings) return;
   var a = TSBSettings.clean(changes.settings.oldValue);
   var b = TSBSettings.clean(changes.settings.newValue);
   if (a.drops !== b.drops || a.intervalMin !== b.intervalMin) serial(schedule); // ads toggle keeps the timer
   var listsChanged = TSBSettings.enabledLists(a).join() !== TSBSettings.enabledLists(b).join();
-  if (a.web !== b.web || listsChanged) { serial(syncRulesets); serial(syncScriptlets); }
+  if (a.web !== b.web || listsChanged) { serial(syncRulesets); serial(function () { return syncScriptlets(false); }); }
   if (a.web !== b.web) { serial(syncUserRules); serial(syncSiteRules); }
   if (a.web !== b.web || a.lists.malware !== b.lists.malware) serial(syncMalwarePage);
   if (listsChanged) resetCosmetic();
