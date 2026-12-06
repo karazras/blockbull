@@ -34,7 +34,7 @@
   </section>
 
   <div class="popup">
-    <header><img src="../logo.svg" alt="" width="28" height="28"><h1>BlockBull</h1><span class="ver">v1.4.0</span>
+    <header><img src="../logo.svg" alt="" width="28" height="28"><h1>BlockBull</h1><span class="ver">v1.5.0</span>
       <button class="icon-btn" type="button"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h9M19 7h1M4 17h3M13 17h7"/><circle cx="16" cy="7" r="2.5"/><circle cx="10" cy="17" r="2.5"/></svg></button></header>
     <section class="hero" data-state="on">
       <div class="ring"><div><strong>37</strong><span data-t="ring"></span></div></div>
@@ -42,8 +42,10 @@
       <div class="actions">
         <button class="power" type="button"><span class="power-icon">⏻</span><span data-t="power"></span></button>
         <button class="pick" type="button"><span>⌖</span><span data-t="pick"></span></button>
+        <button class="pick" type="button"><span>✕</span><span data-t="zap"></span></button>
       </div>
     </section>
+    <details class="site-panel"><summary><span data-t="site"></span><span class="badge">2</span></summary></details>
     <div class="list">
       <label class="row"><span><b data-t="web"></b><small data-t="webInfo"></small></span><input type="checkbox" role="switch" checked></label>
       <p class="group">Twitch</p>
@@ -57,20 +59,20 @@
     en: {
       title: 'Ads blocked on every site.<br>Even the hard ones.',
       b1: 'Blocks ads, trackers and dangerous sites',
-      b2: 'Hides cookie notices and anything you click',
-      b3: 'Your own filters, written your way',
+      b2: 'Gets past "turn off your ad blocker" walls',
+      b3: 'Per-site switches and your own filters',
       note: 'Works on tough sites like Twitch. Runs in your browser: no accounts, no tracking, no data collected.',
-      ring: 'blocked here', power: 'Protected on this site', pick: 'Hide an element', web: 'All websites', webInfo: '5 filter lists on',
+      ring: 'blocked here', power: 'Protected on this site', pick: 'Hide an element', zap: 'Remove for now', site: 'Settings for this site', web: 'All websites', webInfo: '6 filter lists on',
       ads: 'Twitch ads', adsInfo: '128 skipped', drops: 'Auto-claim drops', dropsInfo: '9 claimed', reset: 'Reset',
       credits: 'Filter lists by their authors · credits in Settings'
     },
     es: {
       title: 'Webs sin anuncios.<br>Hasta las difíciles.',
       b1: 'Bloquea anuncios, rastreadores y webs peligrosas',
-      b2: 'Oculta avisos de cookies y lo que tú elijas',
-      b3: 'Tus propios filtros, a tu manera',
+      b2: 'Salta los muros de «desactiva tu bloqueador»',
+      b3: 'Ajustes para cada web y tus propios filtros',
       note: 'Funciona en webs difíciles como Twitch. Todo en tu navegador: sin cuentas, sin rastreo, sin recoger datos.',
-      ring: 'bloqueados aquí', power: 'Protegido en esta web', pick: 'Ocultar un elemento', web: 'Todas las webs', webInfo: '5 listas de filtros activas',
+      ring: 'bloqueados aquí', power: 'Protegido en esta web', pick: 'Ocultar un elemento', zap: 'Quitar un rato', site: 'Ajustes de esta web', web: 'Todas las webs', webInfo: '6 listas de filtros activas',
       ads: 'Anuncios de Twitch', adsInfo: '128 evitados', drops: 'Drops automáticos', dropsInfo: '9 reclamados', reset: 'Reiniciar',
       credits: 'Listas de sus autores · créditos en Ajustes'
     }
