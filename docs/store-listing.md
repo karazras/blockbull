@@ -26,6 +26,7 @@ BlockBull is a fast, private ad blocker for every website.
 
 • Ads and trackers blocked everywhere: BlockBull ships with well-known filter lists (EasyList, EasyList Spanish, EasyPrivacy and Peter Lowe's list). Your browser blocks those requests itself, and the empty boxes ads leave behind are hidden.
 • Dangerous sites blocked: known malware and scam addresses from the Malicious URL Blocklist (URLhaus).
+• Works in your country: optional regional lists for sites in German, French, Italian, Portuguese (Portugal and Brazil), Dutch and Polish. The one for your browser's language is switched on automatically.
 • Cookie notices and annoyances: switch on the Easylist Cookie List and Fanboy's Annoyance List to hide cookie banners, newsletter pop-ups, chat bubbles and "allow notifications" prompts.
 • Hide an element: press the button, click anything on the page (a banner, a sticky bar) and it stays hidden on that site. Undo it any time.
 • My filters: write your own rules, in the same format as other well-known blockers: block a domain with ||example.com^ or hide something with example.com##.banner.
@@ -43,7 +44,7 @@ Notes
 • The Twitch filter works on www.twitch.tv (not on embedded players on other sites). Drop claiming supports Twitch in English, Spanish, French, German, Portuguese, Italian, Polish and Russian.
 • Advanced rules (scriptlets, procedural filters) are not supported; they are listed as "not understood" in My filters.
 
-Filter lists by their authors: EasyList, EasyList Spanish and EasyPrivacy by The EasyList authors (GPLv3 / CC BY-SA 3.0); Easylist Cookie List and Fanboy's Annoyance List by The EasyList authors / Fanboy (CC BY 3.0); Peter Lowe's list (pgl.yoyo.org); Malicious URL Blocklist by curben with data from URLhaus by abuse.ch (CC0 / MIT). BlockBull is open source under GPL-3.0.
+Filter lists by their authors: EasyList, EasyList Spanish and EasyPrivacy by The EasyList authors (GPLv3 / CC BY-SA 3.0); Easylist Cookie List and Fanboy's Annoyance List by The EasyList authors / Fanboy (CC BY 3.0); Peter Lowe's list (pgl.yoyo.org); Malicious URL Blocklist by curben with data from URLhaus by abuse.ch (CC0 / MIT); EasyList Germany, Italy, Portuguese, Dutch and Polish by The EasyList authors (GPLv3 / CC BY-SA 3.0); Liste FR by its authors (CC BY-SA 3.0). BlockBull is open source under GPL-3.0.
 
 BlockBull is an independent project. It is not affiliated with, endorsed by or sponsored by Twitch or by the filter list authors. Twitch is a trademark of Twitch Interactive, Inc.
 ```
@@ -54,6 +55,7 @@ BlockBull es un bloqueador de anuncios rápido y privado para todas las webs.
 
 • Anuncios y rastreadores bloqueados en todas partes: BlockBull trae listas de filtros conocidas (EasyList, EasyList Spanish, EasyPrivacy y la lista de Peter Lowe). El propio navegador bloquea esas peticiones y se ocultan los huecos que dejan los anuncios.
 • Webs peligrosas bloqueadas: direcciones conocidas de malware y estafas de la Malicious URL Blocklist (URLhaus).
+• Funciona en tu país: listas regionales opcionales para webs en alemán, francés, italiano, portugués (Portugal y Brasil), neerlandés y polaco. La del idioma de tu navegador se activa sola.
 • Avisos de cookies y molestias: activa la Easylist Cookie List y la Fanboy's Annoyance List para ocultar avisos de cookies, ventanas de newsletter, burbujas de chat y avisos de "permitir notificaciones".
 • Ocultar un elemento: pulsa el botón, haz clic en cualquier cosa de la página (un banner, una barra fija) y queda oculta en esa web. Puedes deshacerlo cuando quieras.
 • Mis filtros: escribe tus propias reglas, con el mismo formato que otros bloqueadores conocidos: bloquea un dominio con ||ejemplo.com^ u oculta algo con ejemplo.com##.banner.
@@ -71,7 +73,7 @@ Notas
 • El filtro de Twitch funciona en www.twitch.tv (no en reproductores de Twitch incrustados en otras webs). Reclamar drops funciona con Twitch en inglés, español, francés, alemán, portugués, italiano, polaco y ruso.
 • Las reglas avanzadas (scriptlets, filtros procedurales) no se admiten; en Mis filtros salen como "sin entender".
 
-Listas de filtros de sus autores: EasyList, EasyList Spanish y EasyPrivacy de The EasyList authors (GPLv3 / CC BY-SA 3.0); Easylist Cookie List y Fanboy's Annoyance List de The EasyList authors / Fanboy (CC BY 3.0); lista de Peter Lowe (pgl.yoyo.org); Malicious URL Blocklist de curben con datos de URLhaus de abuse.ch (CC0 / MIT). BlockBull es código abierto con licencia GPL-3.0.
+Listas de filtros de sus autores: EasyList, EasyList Spanish y EasyPrivacy de The EasyList authors (GPLv3 / CC BY-SA 3.0); Easylist Cookie List y Fanboy's Annoyance List de The EasyList authors / Fanboy (CC BY 3.0); lista de Peter Lowe (pgl.yoyo.org); Malicious URL Blocklist de curben con datos de URLhaus de abuse.ch (CC0 / MIT); EasyList Germany, Italy, Portuguese, Dutch y Polish de The EasyList authors (GPLv3 / CC BY-SA 3.0); Liste FR de sus autores (CC BY-SA 3.0). BlockBull es código abierto con licencia GPL-3.0.
 
 BlockBull es un proyecto independiente. No tiene relación con Twitch ni con los autores de las listas, ni está respaldado ni patrocinado por ellos. Twitch es una marca de Twitch Interactive, Inc.
 ```
@@ -101,7 +103,7 @@ Saves the user's settings (web blocking on/off, which bundled filter lists are o
 ```
 **declarativeNetRequest**
 ```
-Core of the ad blocker: the bundled rulesets (EasyList, EasyPrivacy, Peter Lowe's list, URLhaus, and optionally the cookie and annoyance lists) let the browser block ad, tracker and malware requests without the extension reading the requests. Dynamic rules apply the user's own blocking filters and switch blocking off on the sites the user chooses. The toolbar badge shows the number of blocked requests on the page.
+Core of the ad blocker: the bundled rulesets (EasyList, EasyPrivacy, Peter Lowe's list, URLhaus, and optionally the cookie, annoyance and regional lists) let the browser block ad, tracker and malware requests without the extension reading the requests. Dynamic rules apply the user's own blocking filters and switch blocking off on the sites the user chooses. The toolbar badge shows the number of blocked requests on the page.
 ```
 **activeTab**
 ```
