@@ -10,6 +10,12 @@
   if (window.__bbCosmetic) return;
   window.__bbCosmetic = true;
 
+  // Remember the last right-clicked element for the "Hide/Remove this element" menu items
+  // (the picker reads it from this content script world, the page can't see it).
+  document.addEventListener('contextmenu', function (e) {
+    if (e.isTrusted && e.target && e.target.nodeType === 1) window.__bbCtx = { el: e.target, at: Date.now() };
+  }, true);
+
   var NAME_RE = /^-?[A-Za-z_][A-Za-z0-9_-]*$/;
   var MAX_NAME = 99;         // longer names can't match any list rule
   var MAX_SEEN = 20000;      // stop collecting on endless pages

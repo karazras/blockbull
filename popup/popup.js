@@ -50,6 +50,7 @@
     var power = $('power');
     power.hidden = state === 'none';
     $('pick').hidden = state !== 'on';
+    $('zap').hidden = state === 'none';
     power.disabled = state === 'paused' || state === 'twitch';
     power.setAttribute('aria-pressed', String(state === 'on'));
     $('powerText').textContent = {
@@ -160,6 +161,15 @@
   $('pick').addEventListener('click', function () {
     if (heroState() !== 'on') return;
     chrome.runtime.sendMessage({ type: 'picker-start', tabId: site.tabId }).then(function (r) {
+      if (r && r.result === 'ok') window.close();
+      else $('status').textContent = t('msgPickFailed');
+    }).catch(function () { $('status').textContent = t('msgPickFailed'); });
+  });
+
+  // Temporary removal: click things away until the page reloads (nothing is saved).
+  $('zap').addEventListener('click', function () {
+    if (site.tabId === null) return;
+    chrome.runtime.sendMessage({ type: 'zapper-start', tabId: site.tabId }).then(function (r) {
       if (r && r.result === 'ok') window.close();
       else $('status').textContent = t('msgPickFailed');
     }).catch(function () { $('status').textContent = t('msgPickFailed'); });

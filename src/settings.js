@@ -3,7 +3,7 @@
   'use strict';
   // Filter list groups (one declarativeNetRequest ruleset each, see scripts/build-rules.js) and
   // whether they start switched on. Annoyance lists can hide things people want, so they start off.
-  var LISTS = { ads: true, privacy: true, peterlowe: true, malware: true, cookies: false, annoyances: false,
+  var LISTS = { ads: true, privacy: true, peterlowe: true, malware: true, urlclean: true, cookies: false, annoyances: false,
     germany: false, france: false, italy: false, portuguese: false, dutch: false, polish: false };
   var LIST_IDS = Object.keys(LISTS);
   // Regional lists, by the browser language that switches them on at install ("es" is already in "ads").

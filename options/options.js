@@ -166,6 +166,37 @@
     });
   });
 
+  // ---------- backup ----------
+
+  $('exportBtn').addEventListener('click', function () {
+    chrome.storage.local.get(['settings', 'userFilters', 'sitesOff', 'siteRules']).then(function (r) {
+      var file = BBBackup.makeBackup(r, chrome.runtime.getManifest().version);
+      var url = URL.createObjectURL(new Blob([JSON.stringify(file, null, 2)], { type: 'application/json' }));
+      var a = document.createElement('a');
+      a.href = url;
+      a.download = 'blockbull-backup-' + file.exported.slice(0, 10) + '.json';
+      document.body.append(a);
+      a.click();
+      a.remove();
+      setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+      toast(t('optExported'));
+    });
+  });
+
+  $('importBtn').addEventListener('click', function () { $('importFile').click(); });
+  $('importFile').addEventListener('change', function () {
+    var f = $('importFile').files[0];
+    $('importFile').value = '';
+    if (!f) return;
+    if (f.size > BBBackup.MAX_BYTES) { toast(t('optImportBad')); return; }
+    f.text().then(function (text) {
+      var data = BBBackup.parseBackup(text);
+      if (!data) { toast(t('optImportBad')); return; }
+      if (!window.confirm(t('optImportConfirm'))) return;
+      return chrome.storage.local.set(data).then(function () { toast(t('optImported')); });
+    }).catch(function () { toast(t('optImportBad')); });
+  });
+
   // ---------- Twitch ----------
 
   TSBSettings.INTERVALS.forEach(function (m) {

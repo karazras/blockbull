@@ -20,6 +20,8 @@ var NOT_CHANNELS = new Set([
 ]);
 
 var SITES_RULE_ID = 1;
+var MALWARE_RULE_ID = 2;     // sends page loads of malware sites to the warning page
+var PROCEED_RULE_BASE = 100; // session rules for "Enter anyway" (100-199, gone when the browser closes)
 var USER_RULE_BASE = 1000;   // dynamic rule ids for "My filters" start here
 var MAX_USER_RULES = 5000;   // the browser's guaranteed budget for dynamic rules
 var PICKER_TTL_MS = 10 * 60 * 1000;
@@ -170,6 +172,67 @@ async function syncSites() {
   });
 }
 
+// ---------- malware warning page ----------
+// The malware list (rules/malware.json) blocks what a page loads from those sites; the page itself
+// is sent to blocked/blocked.html, which shows the address and lets you go back or enter anyway.
+
+var malwareDomains = null;
+function getMalwareDomains() {
+  if (!malwareDomains) {
+    malwareDomains = fetchJson('malware.json').then(function (rules) {
+      var set = new Set();
+      rules.forEach(function (r) {
+        if (r.action.type === 'block' && !r.condition.urlFilter && Array.isArray(r.condition.requestDomains)) {
+          r.condition.requestDomains.forEach(function (d) { set.add(d); });
+        }
+      });
+      return set;
+    }).catch(function () { malwareDomains = null; return new Set(); });
+  }
+  return malwareDomains;
+}
+
+async function syncMalwarePage() {
+  var s = await getSettings();
+  var add = [];
+  if (s.web && s.lists.malware) {
+    var domains = Array.from(await getMalwareDomains());
+    if (domains.length) {
+      add.push({
+        id: MALWARE_RULE_ID,
+        priority: 40, // above every list rule; "Enter anyway" (50) and sites you switched off (1000) win
+        action: { type: 'redirect', redirect: { regexSubstitution: chrome.runtime.getURL('blocked/blocked.html') + '#\\0' } },
+        condition: { regexFilter: '^https?://.*$', requestDomains: domains, resourceTypes: ['main_frame'] }
+      });
+    }
+  }
+  await chrome.declarativeNetRequest.updateDynamicRules({ removeRuleIds: [MALWARE_RULE_ID], addRules: add });
+}
+
+// "Enter anyway" from the warning page: lets that site through until the browser is closed.
+async function proceedToMalware(sender, href) {
+  var page = chrome.runtime.getURL('blocked/blocked.html');
+  if (!sender.tab || typeof sender.tab.id !== 'number' || typeof sender.url !== 'string' || sender.url.indexOf(page) !== 0) return false;
+  var u = parse(href);
+  if (!u || (u.protocol !== 'http:' && u.protocol !== 'https:')) return false;
+  var host = TSBWeb.normalizeHost(u.hostname);
+  var domains = await getMalwareDomains();
+  var listed = TSBWeb.hostCandidates(host).some(function (c) { return domains.has(c); });
+  if (!host || !listed) return false;
+  var old = (await chrome.declarativeNetRequest.getSessionRules()).filter(function (r) {
+    return r.id >= PROCEED_RULE_BASE && r.id < PROCEED_RULE_BASE + 100;
+  });
+  var used = new Set(old.map(function (r) { return r.id; }));
+  var id = PROCEED_RULE_BASE;
+  while (used.has(id) && id < PROCEED_RULE_BASE + 99) id++;
+  await chrome.declarativeNetRequest.updateSessionRules({
+    removeRuleIds: [id],
+    addRules: [{ id: id, priority: 50, action: { type: 'allowAllRequests' }, condition: { requestDomains: [host], resourceTypes: ['main_frame', 'sub_frame'] } }]
+  });
+  await chrome.tabs.update(sender.tab.id, { url: u.href });
+  return true;
+}
+
 function setupBadge() {
   chrome.declarativeNetRequest.setExtensionActionOptions({ displayActionCountAsBadgeText: true }).catch(function () { /* old browser */ });
   chrome.action.setBadgeBackgroundColor({ color: '#c8283a' }).catch(function () { /* fine */ });
@@ -290,17 +353,52 @@ async function onCssTokens(sender, tokens) {
 // The popup starts it on the active tab; the page script (src/picker.js) sends back one selector.
 // Only a tab the picker was started on, on the same site, can add a filter, and only once.
 
-async function startPicker(tabId) {
+// mode: "pick" (popup), "ctx" (right-click, starts on the clicked element) or "zap" (temporary removal:
+// nothing is saved, so it works on any web page and needs no permission entry).
+async function startPicker(tabId, mode) {
+  if (mode !== 'ctx' && mode !== 'zap') mode = 'pick';
   var tab = await chrome.tabs.get(tabId);
   var host = hostOf(tab.url);
-  var s = await getSettings();
-  if (!host || TSBWeb.isTwitchHost(host) || !s.web) return 'unavailable';
-  var entry = {};
-  entry['picker:' + tabId] = { host: host, at: Date.now() };
-  await chrome.storage.session.set(entry);
-  await chrome.scripting.executeScript({ target: { tabId: tabId }, files: ['src/picker.js'] });
+  if (!host) return 'unavailable';
+  if (mode !== 'zap') {
+    var s = await getSettings();
+    if (TSBWeb.isTwitchHost(host) || !s.web) return 'unavailable';
+    var entry = {};
+    entry['picker:' + tabId] = { host: host, at: Date.now() };
+    await chrome.storage.session.set(entry);
+  }
+  var target = { tabId: tabId, frameIds: [0] };
+  await chrome.scripting.executeScript({ target: target, func: function (m) { window.__bbPickerMode = m; }, args: [mode] });
+  await chrome.scripting.executeScript({ target: target, files: ['src/picker.js'] });
   return 'ok';
 }
+
+// ---------- right-click menu ----------
+
+function setupMenus() {
+  chrome.contextMenus.removeAll(function () {
+    var pages = ['http://*/*', 'https://*/*'];
+    chrome.contextMenus.create({ id: 'bb-hide', title: chrome.i18n.getMessage('ctxHide'), contexts: ['all'], documentUrlPatterns: pages });
+    chrome.contextMenus.create({ id: 'bb-zap', title: chrome.i18n.getMessage('ctxZap'), contexts: ['all'], documentUrlPatterns: pages });
+  });
+}
+
+// Removes the element right-clicked in that frame (remembered by cosmetic.js); runs in the page.
+function zapRightClicked() {
+  var c = window.__bbCtx;
+  if (c && c.el && c.el.isConnected && Date.now() - c.at < 10000 && c.el !== document.documentElement && c.el !== document.body) c.el.remove();
+}
+
+chrome.contextMenus.onClicked.addListener(function (info, tab) {
+  if (!tab || typeof tab.id !== 'number') return;
+  if (info.menuItemId === 'bb-zap') {
+    var frameId = typeof info.frameId === 'number' ? info.frameId : 0;
+    chrome.scripting.executeScript({ target: { tabId: tab.id, frameIds: [frameId] }, func: zapRightClicked }).catch(function () { /* page gone */ });
+  } else if (info.menuItemId === 'bb-hide') {
+    // the picker works in the top page; a right-click inside a frame starts the normal picker
+    startPicker(tab.id, info.frameId ? 'pick' : 'ctx').catch(function () { /* not allowed here */ });
+  }
+});
 
 async function addPicked(sender, selector) {
   if (!sender.tab || typeof sender.tab.id !== 'number' || sender.frameId !== 0) return false;
@@ -326,6 +424,7 @@ async function addPicked(sender, selector) {
 }
 
 chrome.runtime.onInstalled.addListener(function () {
+  setupMenus();
   serial(async function () {
     var r = await chrome.storage.local.get(['settings', 'stats']);
     var settings = TSBSettings.clean(r.settings);
@@ -342,7 +441,8 @@ chrome.runtime.onInstalled.addListener(function () {
   }).then(function () { return serial(schedule); })
     .then(function () { return serial(syncRulesets); })
     .then(function () { return serial(syncSites); })
-    .then(function () { return serial(syncUserRules); });
+    .then(function () { return serial(syncUserRules); })
+    .then(function () { return serial(syncMalwarePage); });
 });
 
 chrome.runtime.onStartup.addListener(function () { serial(ensureAlarm); serial(syncRulesets); });
@@ -360,6 +460,7 @@ chrome.storage.onChanged.addListener(function (changes, area) {
   var listsChanged = TSBSettings.enabledLists(a).join() !== TSBSettings.enabledLists(b).join();
   if (a.web !== b.web || listsChanged) serial(syncRulesets);
   if (a.web !== b.web) serial(syncUserRules);
+  if (a.web !== b.web || a.lists.malware !== b.lists.malware) serial(syncMalwarePage);
   if (listsChanged) resetCosmetic();
 });
 
@@ -395,8 +496,8 @@ chrome.runtime.onMessage.addListener(function (msg, sender, sendResponse) {
       .catch(function () { sendResponse({ result: 'error' }); });
     return true;
   }
-  if (msg.type === 'picker-start' && fromPopup && typeof msg.tabId === 'number') {
-    startPicker(msg.tabId)
+  if ((msg.type === 'picker-start' || msg.type === 'zapper-start') && fromPopup && typeof msg.tabId === 'number') {
+    startPicker(msg.tabId, msg.type === 'zapper-start' ? 'zap' : 'pick')
       .then(function (res) { sendResponse({ result: res }); })
       .catch(function () { sendResponse({ result: 'error' }); });
     return true;
@@ -410,6 +511,12 @@ chrome.runtime.onMessage.addListener(function (msg, sender, sendResponse) {
   if (msg.type === 'picker-cancel' && sender.tab && typeof sender.tab.id === 'number') {
     chrome.storage.session.remove('picker:' + sender.tab.id).catch(function () { /* fine */ });
     return false;
+  }
+  if (msg.type === 'malware-proceed' && typeof msg.url === 'string' && msg.url.length < 4096) {
+    proceedToMalware(sender, msg.url)
+      .then(function (ok) { sendResponse({ ok: ok }); })
+      .catch(function () { sendResponse({ ok: false }); });
+    return true;
   }
   if (msg.type === 'reset-stats' && fromPopup) {
     serial(function () { return chrome.storage.local.set({ stats: { ads: 0, drops: 0 } }); })

@@ -1,0 +1,24 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="referrer" content="no-referrer">
+<title>BlockBull</title>
+<link rel="stylesheet" href="blocked.css">
+</head>
+<body>
+  <main>
+    <img src="../icons/icon128.png" alt="" width="72" height="72">
+    <h1 data-i18n="blockedTitle"></h1>
+    <p id="lead"></p>
+    <code id="url"></code>
+    <p class="note" data-i18n="blockedNote"></p>
+    <div class="row">
+      <button class="primary" id="back" type="button" data-i18n="blockedBack"></button>
+      <button class="ghost" id="proceed" type="button" data-i18n="blockedProceed"></button>
+    </div>
+    <p class="note" id="status" role="status"></p>
+  </main>
+  <script src="blocked.js"></script>
+</body>
+</html>

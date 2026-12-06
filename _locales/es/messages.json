@@ -184,6 +184,12 @@
   "list_malware_desc": {
     "message": "Direcciones conocidas de malware y estafas (URLhaus)."
   },
+  "list_urlclean": {
+    "message": "Enlaces limpios"
+  },
+  "list_urlclean_desc": {
+    "message": "Quita de las direcciones web las etiquetas de rastreo, como utm_source o fbclid, antes de que cargue la página."
+  },
   "list_cookies": {
     "message": "Avisos de cookies"
   },
@@ -327,5 +333,67 @@
   },
   "list_polish_desc": {
     "message": "EasyList Polish: webs en polaco."
+  },
+  "ctxHide": {
+    "message": "Ocultar este elemento…"
+  },
+  "ctxZap": {
+    "message": "Quitar este elemento (hasta recargar)"
+  },
+  "btnZap": {
+    "message": "Quitar temporalmente"
+  },
+  "btnZapTitle": {
+    "message": "Haz clic en cosas de la página para quitarlas hasta que recargues. No se guarda nada."
+  },
+  "zapperHint": {
+    "message": "Haz clic en lo que quieras quitar; vuelve al recargar la página. Esc para terminar."
+  },
+  "zapperDone": {
+    "message": "Terminar"
+  },
+  "optNavBackup": {
+    "message": "Copia de seguridad"
+  },
+  "optBackupLead": {
+    "message": "Guarda tus ajustes, Mis filtros y tus webs en un archivo, o cárgalos desde uno (por ejemplo, en otro ordenador). Los contadores no se incluyen."
+  },
+  "optExport": {
+    "message": "Exportar a un archivo"
+  },
+  "optImport": {
+    "message": "Importar desde un archivo"
+  },
+  "optExported": {
+    "message": "Copia guardada en tus descargas"
+  },
+  "optImported": {
+    "message": "Copia cargada"
+  },
+  "optImportBad": {
+    "message": "Ese archivo no es una copia de BlockBull"
+  },
+  "optImportConfirm": {
+    "message": "Esto sustituye tus ajustes, Mis filtros y tus webs actuales por los del archivo. ¿Continuar?"
+  },
+  "blockedTitle": {
+    "message": "Web peligrosa bloqueada"
+  },
+  "blockedLead": {
+    "message": "BlockBull ha impedido abrir $HOST$ porque está en la lista de webs que reparten malware.",
+    "placeholders": {
+      "host": {
+        "content": "$1"
+      }
+    }
+  },
+  "blockedNote": {
+    "message": "Lista: Malicious URL Blocklist (URLhaus, de abuse.ch). Si confías en esta web puedes entrar igualmente; quedará permitida hasta que cierres el navegador."
+  },
+  "blockedBack": {
+    "message": "Volver atrás"
+  },
+  "blockedProceed": {
+    "message": "Entrar igualmente"
   }
 }

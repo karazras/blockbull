@@ -5,11 +5,11 @@ const fs = require('node:fs');
 const path = require('node:path');
 const S = require('../src/settings.js');
 
-test('defaults: ad, tracker, ad-server and malware lists on; cookies and annoyances off', () => {
+test('defaults: ad, tracker, ad-server, malware and clean-link lists on; cookies and annoyances off', () => {
   const s = S.clean(null);
-  assert.deepEqual(s.lists, { ads: true, privacy: true, peterlowe: true, malware: true, cookies: false, annoyances: false,
+  assert.deepEqual(s.lists, { ads: true, privacy: true, peterlowe: true, malware: true, urlclean: true, cookies: false, annoyances: false,
     germany: false, france: false, italy: false, portuguese: false, dutch: false, polish: false });
-  assert.deepEqual(S.enabledLists(s), ['ads', 'privacy', 'peterlowe', 'malware']);
+  assert.deepEqual(S.enabledLists(s), ['ads', 'privacy', 'peterlowe', 'malware', 'urlclean']);
 });
 
 test('lists: unknown ids and non-boolean values are dropped', () => {
@@ -23,7 +23,7 @@ test('old settings without lists keep working', () => {
   const s = S.clean({ ads: false, web: true, drops: false, intervalMin: 30 });
   assert.equal(s.ads, false);
   assert.equal(s.intervalMin, 30);
-  assert.equal(S.enabledLists(s).length, 4);
+  assert.equal(S.enabledLists(s).length, 5);
 });
 
 test('user filters: only strings, capped in size', () => {
@@ -51,7 +51,7 @@ test('every text used by the extension exists in both languages', () => {
   const en = JSON.parse(fs.readFileSync(path.join(root, '_locales', 'en', 'messages.json'), 'utf8'));
   const es = JSON.parse(fs.readFileSync(path.join(root, '_locales', 'es', 'messages.json'), 'utf8'));
   assert.deepEqual(Object.keys(en).sort(), Object.keys(es).sort());
-  const files = ['popup/popup.html', 'popup/popup.js', 'options/options.html', 'options/options.js', 'src/picker.js', 'src/bridge.js'];
+  const files = ['popup/popup.html', 'popup/popup.js', 'options/options.html', 'options/options.js', 'src/picker.js', 'src/bridge.js', 'blocked/blocked.html', 'blocked/blocked.js', 'src/background.js'];
   const keys = new Set();
   for (const f of files) {
     const src = fs.readFileSync(path.join(root, f), 'utf8');

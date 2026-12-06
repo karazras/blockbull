@@ -12,6 +12,7 @@
       <a href="#lists" data-i18n="optNavLists"></a>
       <a href="#filters" data-i18n="optNavFilters"></a>
       <a href="#sites" data-i18n="optNavSites"></a>
+      <a href="#backup" data-i18n="optNavBackup"></a>
       <a href="#twitch" data-i18n="optNavTwitch"></a>
       <a href="#about" data-i18n="optNavAbout"></a>
     </nav>
@@ -64,6 +65,16 @@
       <p id="sitesEmpty" class="note" data-i18n="optSitesEmpty" hidden></p>
     </section>
 
+    <section id="backup">
+      <h2 data-i18n="optNavBackup"></h2>
+      <p class="lead" data-i18n="optBackupLead"></p>
+      <div class="bar left">
+        <button class="primary" id="exportBtn" type="button" data-i18n="optExport"></button>
+        <button class="ghost" id="importBtn" type="button" data-i18n="optImport"></button>
+        <input type="file" id="importFile" accept="application/json,.json" hidden>
+      </div>
+    </section>
+
     <section id="twitch">
       <h2 data-i18n="optNavTwitch"></h2>
       <p class="lead" data-i18n="optTwitchLead"></p>
@@ -103,6 +114,8 @@
   <script src="../src/settings.js"></script>
   <script src="../src/web-rules.js"></script>
   <script src="../src/filter-compiler.js"></script>
+  <script src="../src/site-rules.js"></script>
+  <script src="../src/backup.js"></script>
   <script src="options.js"></script>
 </body>
 </html>
