@@ -341,7 +341,7 @@
     "message": "Quitar este elemento (hasta recargar)"
   },
   "btnZap": {
-    "message": "Quitar temporalmente"
+    "message": "Quitar un rato"
   },
   "btnZapTitle": {
     "message": "Haz clic en cosas de la página para quitarlas hasta que recargues. No se guarda nada."
@@ -395,5 +395,59 @@
   },
   "blockedProceed": {
     "message": "Entrar igualmente"
+  },
+  "sitePanel": {
+    "message": "Ajustes de esta web"
+  },
+  "siteSw_popups": {
+    "message": "Bloquear ventanas emergentes"
+  },
+  "siteSw_fonts": {
+    "message": "Bloquear fuentes de letra externas"
+  },
+  "siteSw_media": {
+    "message": "Bloquear vídeo y audio"
+  },
+  "siteSw_scripts3p": {
+    "message": "Bloquear scripts de otras webs"
+  },
+  "siteSw_frames3p": {
+    "message": "Bloquear marcos de otras webs"
+  },
+  "siteDomains": {
+    "message": "Otras webs que usa esta página"
+  },
+  "siteDomainsEmpty": {
+    "message": "Esta página no ha cargado nada de otras webs."
+  },
+  "siteBlock": {
+    "message": "Bloquear"
+  },
+  "siteAllow": {
+    "message": "Permitir"
+  },
+  "siteReload": {
+    "message": "Recarga la página para aplicarlo."
+  },
+  "btnReload": {
+    "message": "Recargar"
+  },
+  "optSiteRules": {
+    "message": "Webs con ajustes propios"
+  },
+  "optSiteRulesLead": {
+    "message": "Se configuran en la ventanita de BlockBull, en «Ajustes de esta web»: ventanas emergentes, fuentes, vídeo, scripts y marcos de otras webs, y las webs que bloqueaste o permitiste allí."
+  },
+  "optSiteRulesEmpty": {
+    "message": "Ninguna todavía."
+  },
+  "optSumBlocked": {
+    "message": "Bloqueadas"
+  },
+  "optSumAllowed": {
+    "message": "Permitidas"
+  },
+  "optSiteRuleRemoved": {
+    "message": "Ajustes de esa web quitados"
   }
 }

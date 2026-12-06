@@ -152,6 +152,41 @@
     $('sitesEmpty').hidden = list.length > 0;
   }
 
+  // Sites with their own settings (set in the popup's "Settings for this site").
+  function renderSiteRules(rules) {
+    var ul = $('siteRuleList');
+    ul.textContent = '';
+    var hosts = Object.keys(rules).sort();
+    hosts.forEach(function (host) {
+      var e = rules[host];
+      var parts = TSBSiteRules.SWITCHES.filter(function (k) { return e[k]; }).map(function (k) { return t('siteSw_' + k); });
+      if (e.block.length) parts.push(t('optSumBlocked') + ': ' + e.block.join(', '));
+      if (e.allow.length) parts.push(t('optSumAllowed') + ': ' + e.allow.join(', '));
+      var li = document.createElement('li');
+      var what = document.createElement('span');
+      what.className = 'what';
+      var name = document.createElement('span');
+      name.textContent = host;
+      var small = document.createElement('small');
+      small.textContent = parts.join(' · ');
+      what.append(name, small);
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'ghost';
+      btn.textContent = t('optRemove');
+      btn.addEventListener('click', function () {
+        chrome.storage.local.get('siteRules').then(function (r) {
+          var next = TSBSiteRules.cleanSiteRules(r.siteRules);
+          delete next[host];
+          return chrome.storage.local.set({ siteRules: next });
+        }).then(function () { toast(t('optSiteRuleRemoved')); });
+      });
+      li.append(what, btn);
+      ul.append(li);
+    });
+    $('siteRulesEmpty').hidden = hosts.length > 0;
+  }
+
   $('siteForm').addEventListener('submit', function (e) {
     e.preventDefault();
     var host = hostFromInput($('siteInput').value);
@@ -241,7 +276,7 @@
   // ---------- load ----------
 
   Promise.all([
-    chrome.storage.local.get(['settings', 'stats', 'sitesOff', 'userFilters']),
+    chrome.storage.local.get(['settings', 'stats', 'sitesOff', 'userFilters', 'siteRules']),
     fetch('../rules/lists.json').then(function (r) { return r.json(); }).catch(function () { return []; })
   ]).then(function (res) {
     var r = res[0];
@@ -252,6 +287,7 @@
     renderLists();
     analyze();
     renderSites(TSBWeb.cleanSites(r.sitesOff));
+    renderSiteRules(TSBSiteRules.cleanSiteRules(r.siteRules));
     renderTwitch(r.stats);
     markNav();
   });
@@ -263,6 +299,7 @@
       renderLists();
     }
     if (changes.sitesOff) renderSites(TSBWeb.cleanSites(changes.sitesOff.newValue));
+    if (changes.siteRules) renderSiteRules(TSBSiteRules.cleanSiteRules(changes.siteRules.newValue));
     if (changes.settings || changes.stats) {
       chrome.storage.local.get('stats').then(function (s) { renderTwitch(s.stats); });
     }

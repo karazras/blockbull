@@ -6,6 +6,8 @@
   var stats = { ads: 0, drops: 0 };
   // the active tab: kind is 'web', 'twitch' or 'none' (browser pages, new tab...)
   var site = { tabId: null, host: '', kind: 'none', off: false };
+  var siteRules = {};      // all sites' own settings (chrome.storage.local "siteRules")
+  var pageDomains = null;  // { host: requests } other sites this page loaded from
 
   document.documentElement.lang = chrome.i18n.getUILanguage().split('-')[0];
   Array.prototype.forEach.call(document.querySelectorAll('[data-i18n]'), function (el) {
@@ -51,6 +53,7 @@
     power.hidden = state === 'none';
     $('pick').hidden = state !== 'on';
     $('zap').hidden = state === 'none';
+    renderSitePanel(state);
     power.disabled = state === 'paused' || state === 'twitch';
     power.setAttribute('aria-pressed', String(state === 'on'));
     $('powerText').textContent = {
@@ -74,6 +77,120 @@
     $('adsInfo').textContent = (Number(stats.ads) || 0) + ' ' + t('statSkipped');
     $('dropsInfo').textContent = (Number(stats.drops) || 0) + ' ' + t('statClaimed');
   }
+
+  // ---------- settings for this site ----------
+
+  function entry() { return TSBSiteRules.cleanEntry(siteRules[site.host]); }
+
+  function saveEntry(e) {
+    var next = Object.assign({}, siteRules);
+    next[site.host] = e;
+    siteRules = TSBSiteRules.cleanSiteRules(next);
+    chrome.storage.local.set({ siteRules: siteRules });
+    $('applyBar').hidden = false;
+    renderSitePanel(heroState());
+  }
+
+  function renderSitePanel(state) {
+    var panel = $('sitePanel');
+    panel.hidden = state !== 'on';
+    if (panel.hidden) return;
+    var e = entry();
+    var count = TSBSiteRules.SWITCHES.filter(function (k) { return e[k]; }).length + e.block.length + e.allow.length;
+    $('siteCount').hidden = !count;
+    $('siteCount').textContent = String(count);
+
+    var box = $('siteSwitches');
+    if (!box.childElementCount) {
+      TSBSiteRules.SWITCHES.forEach(function (k) {
+        var label = document.createElement('label');
+        label.className = 'row';
+        var b = document.createElement('b');
+        b.textContent = t('siteSw_' + k);
+        var sw = document.createElement('input');
+        sw.type = 'checkbox';
+        sw.setAttribute('role', 'switch');
+        sw.dataset.key = k;
+        sw.addEventListener('change', function () {
+          var cur = entry();
+          cur[k] = sw.checked;
+          saveEntry(cur);
+        });
+        label.append(b, sw);
+        box.append(label);
+      });
+    }
+    box.querySelectorAll('input').forEach(function (sw) { sw.checked = e[sw.dataset.key]; });
+    renderDomains(e);
+  }
+
+  function renderDomains(e) {
+    var ul = $('domains');
+    ul.textContent = '';
+    var counts = Object.assign({}, pageDomains || {});
+    e.block.concat(e.allow).forEach(function (d) { if (!(d in counts)) counts[d] = 0; });
+    var names = Object.keys(counts).sort(function (a, b) { return counts[b] - counts[a] || (a < b ? -1 : 1); }).slice(0, 60);
+    names.forEach(function (d) {
+      var li = document.createElement('li');
+      var state = e.block.indexOf(d) !== -1 ? 'blocked' : e.allow.indexOf(d) !== -1 ? 'allowed' : '';
+      li.className = state;
+      var name = document.createElement('span');
+      name.className = 'name';
+      name.textContent = d;
+      name.title = d;
+      var n = document.createElement('span');
+      n.className = 'n';
+      n.textContent = counts[d] ? String(counts[d]) : '';
+      li.append(name, n);
+      [['block', 'blocked'], ['allow', 'allowed']].forEach(function (p) {
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'dbtn ' + p[0];
+        btn.textContent = t(p[0] === 'block' ? 'siteBlock' : 'siteAllow');
+        btn.setAttribute('aria-pressed', String(state === p[1]));
+        btn.addEventListener('click', function () {
+          var cur = entry();
+          var on = state !== p[1];
+          cur.block = cur.block.filter(function (x) { return x !== d; });
+          cur.allow = cur.allow.filter(function (x) { return x !== d; });
+          if (on) cur[p[0]].push(d);
+          saveEntry(cur);
+        });
+        li.append(btn);
+      });
+      ul.append(li);
+    });
+    $('domainsEmpty').hidden = names.length > 0 || pageDomains === null;
+  }
+
+  // Other sites this page loaded something from (read in the page; only host names come back).
+  function readPageDomains() {
+    if (heroState() !== 'on' || site.tabId === null) return;
+    chrome.scripting.executeScript({
+      target: { tabId: site.tabId, frameIds: [0] },
+      func: function () {
+        var m = {};
+        performance.getEntriesByType('resource').forEach(function (e) {
+          try { var h = new URL(e.name).hostname; m[h] = (m[h] || 0) + 1; } catch (x) { /* not a URL */ }
+        });
+        return m;
+      }
+    }).then(function (res) {
+      var raw = res && res[0] && res[0].result && typeof res[0].result === 'object' ? res[0].result : {};
+      var own = TSBSiteRules.siteOf(site.host);
+      pageDomains = {};
+      Object.keys(raw).slice(0, 2000).forEach(function (h) {
+        var host = TSBWeb.normalizeHost(h);
+        if (host && host.indexOf('.') !== -1 && TSBSiteRules.siteOf(host) !== own) pageDomains[host] = Number(raw[h]) || 0;
+      });
+      renderSitePanel(heroState());
+    }).catch(function () { pageDomains = {}; renderSitePanel(heroState()); });
+  }
+
+  $('reloadTab').addEventListener('click', function () {
+    if (site.tabId === null) return;
+    chrome.tabs.reload(site.tabId).then(function () { window.close(); }).catch(function () { /* tab closed */ });
+  });
 
   // Requests blocked on this page by the list rulesets (exceptions from the lists don't count).
   // Needs activeTab, granted when the popup is opened; the browser allows ~20 reads per 10 min.
@@ -108,12 +225,13 @@
   // ---------- load ----------
 
   Promise.all([
-    chrome.storage.local.get(['settings', 'stats', 'sitesOff']),
+    chrome.storage.local.get(['settings', 'stats', 'sitesOff', 'siteRules']),
     chrome.tabs.query({ active: true, currentWindow: true }).catch(function () { return []; })
   ]).then(function (res) {
     var r = res[0], tab = res[1] && res[1][0];
     settings = TSBSettings.clean(r.settings);
     stats = r.stats || stats;
+    siteRules = TSBSiteRules.cleanSiteRules(r.siteRules);
     var u = null;
     try { u = tab && new URL(tab.url); } catch (e) { u = null; }
     var host = u && (u.protocol === 'https:' || u.protocol === 'http:') ? TSBWeb.normalizeHost(u.hostname) : '';
@@ -125,6 +243,7 @@
     }
     render();
     loadCount();
+    readPageDomains();
   });
 
   chrome.storage.onChanged.addListener(function (changes, area) {

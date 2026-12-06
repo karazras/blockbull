@@ -123,6 +123,8 @@ code { font: 12.5px ui-monospace, "Cascadia Mono", Consolas, monospace; color: v
   padding: 9px 12px 9px 16px; border: 1px solid var(--line); border-radius: 10px; margin-bottom: 6px; background: var(--raise);
 }
 .sites li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sites li .what { flex: 1; min-width: 0; }
+.sites li small { display: block; color: var(--muted); font-size: 12px; white-space: normal; }
 
 .credits { margin: 0; padding-left: 18px; color: var(--muted); }
 .credits li { margin-bottom: 6px; }

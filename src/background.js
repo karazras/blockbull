@@ -7,7 +7,7 @@
  * "My filters" (written in the settings page or picked with the element picker) are compiled here
  * into dynamic rules and extra hiding selectors.
  */
-importScripts('settings.js', 'web-rules.js', 'filter-compiler.js');
+importScripts('settings.js', 'web-rules.js', 'filter-compiler.js', 'site-rules.js');
 
 var INVENTORY_URL = 'https://www.twitch.tv/drops/inventory?tsb=auto';
 var TWITCH_TABS = 'https://www.twitch.tv/*';
@@ -170,6 +170,28 @@ async function syncSites() {
       condition: { requestDomains: sites, resourceTypes: ['main_frame', 'sub_frame'] }
     }] : []
   });
+}
+
+// ---------- per-site settings (popup "Settings for this site") ----------
+
+var POPUP_SCRIPT_ID = 'bb-no-popups';
+
+async function syncSiteRules() {
+  var s = await getSettings();
+  var r = await chrome.storage.local.get(['siteRules', 'sitesOff']);
+  var out = s.web ? TSBSiteRules.compileSiteRules(r.siteRules, r.sitesOff) : { rules: [], popupHosts: [] };
+  var old = (await chrome.declarativeNetRequest.getDynamicRules())
+    .map(function (x) { return x.id; })
+    .filter(function (id) { return id >= TSBSiteRules.RULE_BASE && id < TSBSiteRules.RULE_BASE + 10000; });
+  await chrome.declarativeNetRequest.updateDynamicRules({ removeRuleIds: old, addRules: out.rules });
+  var had = await chrome.scripting.getRegisteredContentScripts({ ids: [POPUP_SCRIPT_ID] });
+  if (had.length) await chrome.scripting.unregisterContentScripts({ ids: [POPUP_SCRIPT_ID] });
+  if (out.popupHosts.length) {
+    await chrome.scripting.registerContentScripts([{
+      id: POPUP_SCRIPT_ID, js: ['src/no-popups.js'], matches: TSBSiteRules.matchPatterns(out.popupHosts),
+      runAt: 'document_start', allFrames: true, world: 'MAIN'
+    }]);
+  }
 }
 
 // ---------- malware warning page ----------
@@ -442,7 +464,8 @@ chrome.runtime.onInstalled.addListener(function () {
     .then(function () { return serial(syncRulesets); })
     .then(function () { return serial(syncSites); })
     .then(function () { return serial(syncUserRules); })
-    .then(function () { return serial(syncMalwarePage); });
+    .then(function () { return serial(syncMalwarePage); })
+    .then(function () { return serial(syncSiteRules); });
 });
 
 chrome.runtime.onStartup.addListener(function () { serial(ensureAlarm); serial(syncRulesets); });
@@ -452,6 +475,7 @@ setupBadge();
 chrome.storage.onChanged.addListener(function (changes, area) {
   if (area !== 'local') return;
   if (changes.sitesOff) serial(syncSites);
+  if (changes.siteRules || changes.sitesOff) serial(syncSiteRules);
   if (changes.userFilters) { resetCosmetic(); serial(syncUserRules); }
   if (!changes.settings) return;
   var a = TSBSettings.clean(changes.settings.oldValue);
@@ -459,7 +483,7 @@ chrome.storage.onChanged.addListener(function (changes, area) {
   if (a.drops !== b.drops || a.intervalMin !== b.intervalMin) serial(schedule); // ads toggle keeps the timer
   var listsChanged = TSBSettings.enabledLists(a).join() !== TSBSettings.enabledLists(b).join();
   if (a.web !== b.web || listsChanged) serial(syncRulesets);
-  if (a.web !== b.web) serial(syncUserRules);
+  if (a.web !== b.web) { serial(syncUserRules); serial(syncSiteRules); }
   if (a.web !== b.web || a.lists.malware !== b.lists.malware) serial(syncMalwarePage);
   if (listsChanged) resetCosmetic();
 });
