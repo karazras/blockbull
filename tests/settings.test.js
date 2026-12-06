@@ -60,6 +60,7 @@ test('every text used by the extension exists in both languages', () => {
     for (const m of src.matchAll(/getMessage\('([A-Za-z_]+)'\)/g)) keys.add(m[1]);
   }
   for (const id of S.LIST_IDS) { keys.add('list_' + id); keys.add('list_' + id + '_desc'); }
+  for (const k of require('../src/site-rules.js').SWITCHES) keys.add('siteSw_' + k);
   for (const k of keys) assert.ok(en[k], 'missing text: ' + k);
 });
 

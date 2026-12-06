@@ -33,6 +33,18 @@
     </div>
   </section>
 
+  <details class="site-panel" id="sitePanel" hidden>
+    <summary><span data-i18n="sitePanel"></span><span class="badge" id="siteCount" hidden></span></summary>
+    <div id="siteSwitches"></div>
+    <p class="group" data-i18n="siteDomains"></p>
+    <ul class="domains" id="domains"></ul>
+    <p class="hint" id="domainsEmpty" data-i18n="siteDomainsEmpty" hidden></p>
+    <div class="apply" id="applyBar" hidden>
+      <span data-i18n="siteReload"></span>
+      <button class="link" id="reloadTab" type="button" data-i18n="btnReload"></button>
+    </div>
+  </details>
+
   <div class="list">
     <label class="row">
       <span><b data-i18n="popupWeb"></b><small id="webInfo"></small></span>
@@ -63,6 +75,7 @@
 
   <script src="../src/settings.js"></script>
   <script src="../src/web-rules.js"></script>
+  <script src="../src/site-rules.js"></script>
   <script src="popup.js"></script>
 </body>
 </html>

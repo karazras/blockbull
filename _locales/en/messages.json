@@ -341,7 +341,7 @@
     "message": "Remove this element (until reload)"
   },
   "btnZap": {
-    "message": "Remove temporarily"
+    "message": "Remove for now"
   },
   "btnZapTitle": {
     "message": "Click things on the page to remove them until you reload. Nothing is saved."
@@ -395,5 +395,59 @@
   },
   "blockedProceed": {
     "message": "Enter anyway"
+  },
+  "sitePanel": {
+    "message": "Settings for this site"
+  },
+  "siteSw_popups": {
+    "message": "Block pop-ups"
+  },
+  "siteSw_fonts": {
+    "message": "Block web fonts"
+  },
+  "siteSw_media": {
+    "message": "Block video and audio"
+  },
+  "siteSw_scripts3p": {
+    "message": "Block other sites' scripts"
+  },
+  "siteSw_frames3p": {
+    "message": "Block other sites' frames"
+  },
+  "siteDomains": {
+    "message": "Other sites this page uses"
+  },
+  "siteDomainsEmpty": {
+    "message": "This page hasn't loaded anything from other sites."
+  },
+  "siteBlock": {
+    "message": "Block"
+  },
+  "siteAllow": {
+    "message": "Allow"
+  },
+  "siteReload": {
+    "message": "Reload the page to apply."
+  },
+  "btnReload": {
+    "message": "Reload"
+  },
+  "optSiteRules": {
+    "message": "Sites with their own settings"
+  },
+  "optSiteRulesLead": {
+    "message": "Set in the BlockBull popup, under “Settings for this site”: pop-ups, fonts, video, other sites' scripts and frames, and other sites you blocked or allowed there."
+  },
+  "optSiteRulesEmpty": {
+    "message": "None yet."
+  },
+  "optSumBlocked": {
+    "message": "Blocked"
+  },
+  "optSumAllowed": {
+    "message": "Allowed"
+  },
+  "optSiteRuleRemoved": {
+    "message": "Settings for that site removed"
   }
 }
