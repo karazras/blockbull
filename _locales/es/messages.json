@@ -420,6 +420,12 @@
   "siteSw_frames3p": {
     "message": "Bloquear marcos de otras webs"
   },
+  "siteSw_nojs": {
+    "message": "Sin JavaScript en esta web"
+  },
+  "siteSw_nocosmetic": {
+    "message": "No ocultar elementos en esta web"
+  },
   "siteDomains": {
     "message": "Otras webs que usa esta página"
   },

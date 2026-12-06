@@ -1,13 +1,17 @@
 /*
  * Per-site switches from the popup's "This site" panel (pure helpers, used by the popup, the
  * settings page, the service worker and the tests). Stored in chrome.storage.local "siteRules":
- *   { "news.example.com": { popups, fonts, media, scripts3p, frames3p, block: [domains], allow: [domains] } }
+ *   { "news.example.com": { popups, fonts, media, scripts3p, frames3p, nojs, nocosmetic, block: [domains], allow: [domains] } }
  * The worker turns them into dynamic rules (ids from RULE_BASE) and, for "popups", a page script.
  */
 (function (root) {
   'use strict';
   var W = typeof module !== 'undefined' && module.exports ? require('./web-rules.js') : root.TSBWeb;
-  var SWITCHES = ['popups', 'fonts', 'media', 'scripts3p', 'frames3p'];
+  var SWITCHES = ['popups', 'fonts', 'media', 'scripts3p', 'frames3p', 'nojs', 'nocosmetic'];
+  // "No JavaScript": the browser is told (Content-Security-Policy header) to run no script of the page,
+  // as uBlock Origin does. Above every allow rule (lists' "$document" exceptions are 20) so it applies.
+  var PRIORITY_NOJS = 29;
+  var NOJS_HEADER = [{ header: 'content-security-policy', operation: 'append', value: "script-src 'none'" }];
   var MAX_HOSTS = 500;
   var MAX_DOMAINS = 200;
   var RULE_BASE = 10000;
@@ -61,7 +65,10 @@
     var clean = cleanSiteRules(siteRules);
     var off = W.cleanSites(sitesOff);
     var rules = [], popupHosts = [], id = RULE_BASE;
-    function add(priority, type, cond) { rules.push({ id: id++, priority: priority, action: { type: type }, condition: cond }); }
+    function add(priority, type, cond, extra) {
+      var action = Object.assign({ type: type }, extra || {});
+      rules.push({ id: id++, priority: priority, action: action, condition: cond });
+    }
     Object.keys(clean).forEach(function (host) {
       if (off.some(function (s) { return covers(s, host); })) return;
       var e = clean[host];
@@ -75,9 +82,24 @@
       if (third.length) add(PRIORITY_BLOCK, 'block', { initiatorDomains: [host], domainType: 'thirdParty', resourceTypes: third });
       if (e.block.length) add(PRIORITY_BLOCK, 'block', { initiatorDomains: [host], requestDomains: e.block.slice() });
       if (e.allow.length) add(PRIORITY_ALLOW, 'allow', { initiatorDomains: [host], requestDomains: e.allow.slice() });
+      if (e.nojs) {
+        // the site's own pages and frames, and any frame shown inside it
+        add(PRIORITY_NOJS, 'modifyHeaders', { requestDomains: [host], resourceTypes: ['main_frame', 'sub_frame'] }, { responseHeaders: NOJS_HEADER });
+        add(PRIORITY_NOJS, 'modifyHeaders', { initiatorDomains: [host], resourceTypes: ['sub_frame'] }, { responseHeaders: NOJS_HEADER });
+      }
       if (e.popups) popupHosts.push(host);
     });
     return { rules: rules, popupHosts: popupHosts };
+  }
+
+  // The settings of the site that covers host (the host itself or a parent domain), or null.
+  function entryFor(siteRules, host) {
+    var clean = cleanSiteRules(siteRules);
+    var best = null;
+    Object.keys(clean).forEach(function (h) {
+      if (host && covers(h, host) && (!best || h.length > best.length)) best = h;
+    });
+    return best ? clean[best] : null;
   }
 
   // Content script match patterns for a host and its subdomains.
@@ -97,7 +119,7 @@
 
   var api = {
     SWITCHES: SWITCHES, MAX_HOSTS: MAX_HOSTS, MAX_DOMAINS: MAX_DOMAINS, RULE_BASE: RULE_BASE,
-    cleanSiteRules: cleanSiteRules, cleanEntry: cleanEntry, isEmpty: isEmpty, compileSiteRules: compileSiteRules,
+    cleanSiteRules: cleanSiteRules, cleanEntry: cleanEntry, isEmpty: isEmpty, compileSiteRules: compileSiteRules, entryFor: entryFor,
     matchPatterns: matchPatterns, siteOf: siteOf
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

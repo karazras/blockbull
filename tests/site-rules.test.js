@@ -38,3 +38,20 @@ test('site rules: helpers', () => {
   assert.equal(R.siteOf('cdn.example.com'), 'example.com');
   assert.equal(R.siteOf('localhost'), 'localhost');
 });
+
+test('site rules: no JavaScript adds a header that stops the page scripts', () => {
+  const { rules } = R.compileSiteRules({ 'a.com': { nojs: true } }, []);
+  const header = [{ header: 'content-security-policy', operation: 'append', value: "script-src 'none'" }];
+  assert.deepEqual(rules.map((r) => [r.priority, r.action, r.condition]), [
+    [29, { type: 'modifyHeaders', responseHeaders: header }, { requestDomains: ['a.com'], resourceTypes: ['main_frame', 'sub_frame'] }],
+    [29, { type: 'modifyHeaders', responseHeaders: header }, { initiatorDomains: ['a.com'], resourceTypes: ['sub_frame'] }]
+  ]);
+});
+
+test('site rules: entryFor finds the settings of a parent domain', () => {
+  const rules = { 'a.com': { nocosmetic: true }, 'www.a.com': { fonts: true } };
+  assert.equal(R.entryFor(rules, 'shop.a.com').nocosmetic, true);
+  assert.equal(R.entryFor(rules, 'www.a.com').fonts, true);
+  assert.equal(R.entryFor(rules, 'b.com'), null);
+  assert.equal(R.entryFor(rules, 'xa.com'), null);
+});
