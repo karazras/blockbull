@@ -2,7 +2,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const W = require('../src/web-rules.js');
-const { compileCosmetic } = require('../scripts/filter-compiler.js');
+const { compileCosmetic } = require('../src/filter-compiler.js');
 
 const db = compileCosmetic([
   '##.ad-banner',

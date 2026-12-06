@@ -3,7 +3,7 @@
     "message": "BlockBull"
   },
   "extDesc": {
-    "message": "Blocks ads and trackers on every website, removes Twitch ads and claims your drops. Runs locally, collects no data."
+    "message": "Blocks ads, trackers, cookie notices and annoyances on every website. Hide anything with one click. Runs locally."
   },
   "popupAds": {
     "message": "Twitch ads"
@@ -50,14 +50,8 @@
   "msgAdsOff": {
     "message": "Blocking off. Reload Twitch if an ad was already playing."
   },
-  "unofficial": {
-    "message": "Unofficial · EasyList lists (GPLv3 / CC BY-SA)"
-  },
   "popupWeb": {
     "message": "All websites"
-  },
-  "popupWebHint": {
-    "message": "EasyList · EasyPrivacy"
   },
   "popupSiteTwitch": {
     "message": "Twitch uses its own filter"
@@ -105,5 +99,191 @@
   "coverText": {
     "message": "BlockBull hides and mutes it. The stream comes back on its own.",
     "description": "Second line of the cover shown over the Twitch player"
+  },
+  "btnSettings": {
+    "message": "Settings"
+  },
+  "btnPick": {
+    "message": "Hide an element"
+  },
+  "popupTwitchGroup": {
+    "message": "Twitch"
+  },
+  "popupListOne": {
+    "message": "filter list on"
+  },
+  "popupListMany": {
+    "message": "filter lists on"
+  },
+  "footerCredits": {
+    "message": "Filter lists by their authors · credits in Settings"
+  },
+  "msgPickFailed": {
+    "message": "The picker can't run on this page."
+  },
+  "pickerHint": {
+    "message": "Click what you want to hide. Esc to cancel."
+  },
+  "pickerConfirm": {
+    "message": "This will be hidden on this site from now on:"
+  },
+  "pickerHide": {
+    "message": "Hide on this site"
+  },
+  "pickerCancel": {
+    "message": "Cancel"
+  },
+  "pickerSaved": {
+    "message": "Hidden. You can undo it in Settings › My filters."
+  },
+  "pickerFailed": {
+    "message": "Couldn't save it."
+  },
+  "optNavLists": {
+    "message": "Filter lists"
+  },
+  "optNavFilters": {
+    "message": "My filters"
+  },
+  "optNavSites": {
+    "message": "Sites switched off"
+  },
+  "optNavTwitch": {
+    "message": "Twitch"
+  },
+  "optNavAbout": {
+    "message": "About"
+  },
+  "optWebHint": {
+    "message": "Master switch for every list and for your own filters."
+  },
+  "optReloadNote": {
+    "message": "Changes apply when you reload a page."
+  },
+  "list_ads": {
+    "message": "Ads"
+  },
+  "list_ads_desc": {
+    "message": "EasyList and EasyList Spanish."
+  },
+  "list_privacy": {
+    "message": "Trackers"
+  },
+  "list_privacy_desc": {
+    "message": "EasyPrivacy: analytics and tracking scripts."
+  },
+  "list_peterlowe": {
+    "message": "Ad and tracking servers"
+  },
+  "list_peterlowe_desc": {
+    "message": "Peter Lowe's list."
+  },
+  "list_malware": {
+    "message": "Dangerous sites"
+  },
+  "list_malware_desc": {
+    "message": "Known malware and scam addresses (URLhaus)."
+  },
+  "list_cookies": {
+    "message": "Cookie notices"
+  },
+  "list_cookies_desc": {
+    "message": "Hides cookie banners. A few sites may work worse with it."
+  },
+  "list_annoyances": {
+    "message": "Annoyances"
+  },
+  "list_annoyances_desc": {
+    "message": "Newsletter pop-ups, chat bubbles, social buttons and \"allow notifications\" prompts."
+  },
+  "optRules": {
+    "message": "blocking filters"
+  },
+  "optSelectors": {
+    "message": "elements to hide"
+  },
+  "optSaved": {
+    "message": "Saved. Reload pages to apply."
+  },
+  "optFiltersLead": {
+    "message": "One rule per line, written like in uBlock Origin or Adblock Plus. What you hide with \"Hide an element\" also shows up here, so you can undo it."
+  },
+  "optUndo": {
+    "message": "Undo changes"
+  },
+  "optSave": {
+    "message": "Save"
+  },
+  "optHelpTitle": {
+    "message": "How to write rules"
+  },
+  "optHelpBlock": {
+    "message": "Blocks everything from that domain."
+  },
+  "optHelpHide": {
+    "message": "Hides the elements with class \"banner\" on that site."
+  },
+  "optHelpHideAll": {
+    "message": "Hides those elements on every site."
+  },
+  "optHelpAllow": {
+    "message": "Lets that domain through even if a list blocks it."
+  },
+  "optHelpComment": {
+    "message": "A comment: ignored."
+  },
+  "optFiltersNetwork": {
+    "message": "blocking"
+  },
+  "optFiltersCosmetic": {
+    "message": "hiding"
+  },
+  "optFiltersBad": {
+    "message": "not understood (ignored)"
+  },
+  "optFiltersTooMany": {
+    "message": "only the first 5,000 blocking rules are used"
+  },
+  "optFiltersSaved": {
+    "message": "Filters saved. Reload pages to apply."
+  },
+  "optSitesLead": {
+    "message": "BlockBull blocks nothing on these sites. You can also switch a site off from the panel."
+  },
+  "optSitePlaceholder": {
+    "message": "example.com"
+  },
+  "optAdd": {
+    "message": "Add"
+  },
+  "optRemove": {
+    "message": "Remove"
+  },
+  "optSitesEmpty": {
+    "message": "No sites switched off."
+  },
+  "optSiteAdded": {
+    "message": "Site added."
+  },
+  "optSiteRemoved": {
+    "message": "Site removed."
+  },
+  "optSiteInvalid": {
+    "message": "That doesn't look like a web address."
+  },
+  "optTwitchLead": {
+    "message": "An example of a hard site: Twitch puts its ads inside the video, so BlockBull uses a special filter there. It can also claim your drops."
+  },
+  "optResetStats": {
+    "message": "Reset counters"
+  },
+  "optPrivacy": {
+    "message": "BlockBull works inside your browser. No accounts, no analytics, no servers of our own: the filter lists ship inside the extension and your settings stay on this device."
+  },
+  "optCredits": {
+    "message": "Filter list credits"
+  },
+  "optIndependent": {
+    "message": "BlockBull is an independent project, not affiliated with Twitch or with the list authors. Open source under GPL-3.0."
   }
 }

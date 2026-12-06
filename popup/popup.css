@@ -1,13 +1,17 @@
 :root {
-  --bg: #101418;
-  --line: #1d252d;
-  --text: #e8edf2;
-  --muted: #9aa7b4;
-  --faint: #6b7785;
+  /* BlockBull palette: bull red and horn cream on charcoal (no Twitch purple) */
+  --bg: #121212;
+  --raise: #1a1a1a;
+  --line: #262626;
+  --text: #f3ede2;
+  --muted: #b8afa3;
+  --faint: #857c71;
+  --brand: #e0313f;
+  --brand-strong: #c8283a;
+  --brand-soft: #ff5a5f;
+  --horn: #e9dbbe;
   --on: #22c55e;
-  --on-ink: #06210f;
-  --off: #36414c;
-  --twitch: #a970ff;
+  --off: #3a3a3a;
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
@@ -19,15 +23,20 @@ body {
   font: 13px/1.4 system-ui, "Segoe UI", sans-serif;
 }
 
-header { display: flex; align-items: center; gap: 9px; padding: 12px 14px 4px; }
+header { display: flex; align-items: center; gap: 9px; padding: 12px 10px 4px 14px; }
 header img { border-radius: 7px; }
 h1 { font-size: 15px; margin: 0; font-weight: 650; }
 .ver { margin-left: auto; color: var(--faint); font-size: 11px; font-variant-numeric: tabular-nums; }
+.icon-btn {
+  display: grid; place-items: center; width: 30px; height: 30px; padding: 0;
+  border: 0; border-radius: 8px; background: transparent; color: var(--muted); cursor: pointer;
+}
+.icon-btn:hover { background: var(--raise); color: var(--text); }
 
 /* ---------- shield ---------- */
-.hero { --accent: var(--on); padding: 6px 14px 14px; text-align: center; }
+.hero { --accent: var(--brand); padding: 6px 14px 14px; text-align: center; }
 .hero[data-state="off"], .hero[data-state="paused"], .hero[data-state="none"] { --accent: var(--off); }
-.hero[data-state="twitch"] { --accent: var(--twitch); }
+.hero[data-state="twitch"] { --accent: var(--horn); }
 .ring {
   width: 108px; height: 108px; margin: 6px auto 8px;
   border-radius: 50%; border: 6px solid var(--accent);
@@ -41,22 +50,29 @@ h1 { font-size: 15px; margin: 0; font-weight: 650; }
   margin: 0 0 10px; color: var(--muted); font-size: 12px;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
-.power {
+.actions { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; }
+.power, .pick {
   display: inline-flex; align-items: center; gap: 7px;
   padding: 7px 16px; border: 0; border-radius: 999px; cursor: pointer;
-  background: var(--accent); color: var(--on-ink);
   font: 700 12px system-ui, "Segoe UI", sans-serif;
   transition: background-color .2s, transform .1s;
 }
+.power { background: var(--brand-strong); color: #fff; }
 .hero[data-state="off"] .power { background: var(--off); color: var(--text); }
 .hero[data-state="paused"] .power, .hero[data-state="twitch"] .power { background: transparent; color: var(--muted); box-shadow: inset 0 0 0 1px var(--line); cursor: default; }
-.hero[data-state="twitch"] .power { color: var(--twitch); }
+.hero[data-state="twitch"] .power { color: var(--horn); }
+.pick { background: transparent; color: var(--text); box-shadow: inset 0 0 0 1px var(--off); font-weight: 600; }
+.pick:hover { box-shadow: inset 0 0 0 1px var(--brand); }
 .power:not(:disabled):hover { filter: brightness(1.08); }
-.power:not(:disabled):active { transform: scale(.97); }
+.power:not(:disabled):active, .pick:active { transform: scale(.97); }
 .power-icon { font-size: 14px; line-height: 1; }
 
 /* ---------- switches ---------- */
 .list { border-top: 1px solid var(--line); }
+.group {
+  margin: 0; padding: 10px 14px 2px; color: var(--faint);
+  font-size: 10.5px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase;
+}
 .row {
   display: flex; align-items: center; justify-content: space-between; gap: 12px;
   padding: 10px 14px; border-bottom: 1px solid var(--line); cursor: pointer;
@@ -89,7 +105,7 @@ select {
 select:disabled { opacity: .5; }
 .link {
   margin-left: auto; padding: 4px 2px; border: 0; background: none; cursor: pointer;
-  color: var(--on); font: 600 12px system-ui, "Segoe UI", sans-serif;
+  color: var(--brand-soft); font: 600 12px system-ui, "Segoe UI", sans-serif;
 }
 .link:hover { text-decoration: underline; }
 
@@ -100,5 +116,5 @@ footer {
 }
 footer .link { flex: 0 0 auto; margin-left: 0; color: var(--faint); font-weight: 500; font-size: 10.5px; white-space: nowrap; }
 
-button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--on); outline-offset: 2px; }
+button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--brand-soft); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

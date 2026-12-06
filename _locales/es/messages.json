@@ -3,7 +3,7 @@
     "message": "BlockBull"
   },
   "extDesc": {
-    "message": "Bloquea anuncios y rastreadores en todas las webs, quita los de Twitch y reclama tus drops. Todo en local, sin recoger datos."
+    "message": "Bloquea anuncios, rastreadores, avisos de cookies y molestias en todas las webs. Oculta lo que quieras con un clic."
   },
   "popupAds": {
     "message": "Anuncios de Twitch"
@@ -50,14 +50,8 @@
   "msgAdsOff": {
     "message": "Bloqueo desactivado. Recarga Twitch si ya había un anuncio."
   },
-  "unofficial": {
-    "message": "No oficial · Listas EasyList (GPLv3 / CC BY-SA)"
-  },
   "popupWeb": {
     "message": "Todas las webs"
-  },
-  "popupWebHint": {
-    "message": "EasyList · EasyPrivacy"
   },
   "popupSiteTwitch": {
     "message": "Twitch usa su propio filtro"
@@ -105,5 +99,191 @@
   "coverText": {
     "message": "BlockBull lo tapa y lo silencia. El directo vuelve solo al terminar.",
     "description": "Second line of the cover shown over the Twitch player"
+  },
+  "btnSettings": {
+    "message": "Ajustes"
+  },
+  "btnPick": {
+    "message": "Ocultar un elemento"
+  },
+  "popupTwitchGroup": {
+    "message": "Twitch"
+  },
+  "popupListOne": {
+    "message": "lista de filtros activa"
+  },
+  "popupListMany": {
+    "message": "listas de filtros activas"
+  },
+  "footerCredits": {
+    "message": "Listas de sus autores · créditos en Ajustes"
+  },
+  "msgPickFailed": {
+    "message": "El selector no funciona en esta página."
+  },
+  "pickerHint": {
+    "message": "Haz clic en lo que quieras ocultar. Esc para cancelar."
+  },
+  "pickerConfirm": {
+    "message": "Esto se ocultará en esta web a partir de ahora:"
+  },
+  "pickerHide": {
+    "message": "Ocultar en esta web"
+  },
+  "pickerCancel": {
+    "message": "Cancelar"
+  },
+  "pickerSaved": {
+    "message": "Oculto. Puedes deshacerlo en Ajustes › Mis filtros."
+  },
+  "pickerFailed": {
+    "message": "No se pudo guardar."
+  },
+  "optNavLists": {
+    "message": "Listas de filtros"
+  },
+  "optNavFilters": {
+    "message": "Mis filtros"
+  },
+  "optNavSites": {
+    "message": "Webs desactivadas"
+  },
+  "optNavTwitch": {
+    "message": "Twitch"
+  },
+  "optNavAbout": {
+    "message": "Acerca de"
+  },
+  "optWebHint": {
+    "message": "Interruptor general de todas las listas y de tus filtros."
+  },
+  "optReloadNote": {
+    "message": "Los cambios se aplican al recargar cada página."
+  },
+  "list_ads": {
+    "message": "Anuncios"
+  },
+  "list_ads_desc": {
+    "message": "EasyList y EasyList Spanish."
+  },
+  "list_privacy": {
+    "message": "Rastreadores"
+  },
+  "list_privacy_desc": {
+    "message": "EasyPrivacy: estadísticas y scripts de rastreo."
+  },
+  "list_peterlowe": {
+    "message": "Servidores de anuncios y rastreo"
+  },
+  "list_peterlowe_desc": {
+    "message": "Lista de Peter Lowe."
+  },
+  "list_malware": {
+    "message": "Webs peligrosas"
+  },
+  "list_malware_desc": {
+    "message": "Direcciones conocidas de malware y estafas (URLhaus)."
+  },
+  "list_cookies": {
+    "message": "Avisos de cookies"
+  },
+  "list_cookies_desc": {
+    "message": "Oculta los avisos de cookies. Alguna web puede funcionar peor."
+  },
+  "list_annoyances": {
+    "message": "Molestias"
+  },
+  "list_annoyances_desc": {
+    "message": "Ventanas de newsletter, burbujas de chat, botones sociales y avisos de \"permitir notificaciones\"."
+  },
+  "optRules": {
+    "message": "filtros de bloqueo"
+  },
+  "optSelectors": {
+    "message": "elementos que oculta"
+  },
+  "optSaved": {
+    "message": "Guardado. Recarga las páginas para aplicarlo."
+  },
+  "optFiltersLead": {
+    "message": "Una regla por línea, escrita como en uBlock Origin o Adblock Plus. Lo que ocultes con \"Ocultar un elemento\" también aparece aquí, para que puedas deshacerlo."
+  },
+  "optUndo": {
+    "message": "Deshacer cambios"
+  },
+  "optSave": {
+    "message": "Guardar"
+  },
+  "optHelpTitle": {
+    "message": "Cómo escribir reglas"
+  },
+  "optHelpBlock": {
+    "message": "Bloquea todo lo que venga de ese dominio."
+  },
+  "optHelpHide": {
+    "message": "Oculta en esa web los elementos con la clase \"banner\"."
+  },
+  "optHelpHideAll": {
+    "message": "Oculta esos elementos en todas las webs."
+  },
+  "optHelpAllow": {
+    "message": "Deja pasar ese dominio aunque una lista lo bloquee."
+  },
+  "optHelpComment": {
+    "message": "Un comentario: se ignora."
+  },
+  "optFiltersNetwork": {
+    "message": "de bloqueo"
+  },
+  "optFiltersCosmetic": {
+    "message": "para ocultar"
+  },
+  "optFiltersBad": {
+    "message": "sin entender (se ignoran)"
+  },
+  "optFiltersTooMany": {
+    "message": "solo se usan las primeras 5.000 reglas de bloqueo"
+  },
+  "optFiltersSaved": {
+    "message": "Filtros guardados. Recarga las páginas para aplicarlos."
+  },
+  "optSitesLead": {
+    "message": "BlockBull no bloquea nada en estas webs. También puedes apagarlo en una web desde el panel."
+  },
+  "optSitePlaceholder": {
+    "message": "ejemplo.com"
+  },
+  "optAdd": {
+    "message": "Añadir"
+  },
+  "optRemove": {
+    "message": "Quitar"
+  },
+  "optSitesEmpty": {
+    "message": "No hay webs desactivadas."
+  },
+  "optSiteAdded": {
+    "message": "Web añadida."
+  },
+  "optSiteRemoved": {
+    "message": "Web quitada."
+  },
+  "optSiteInvalid": {
+    "message": "Eso no parece una dirección web."
+  },
+  "optTwitchLead": {
+    "message": "Un ejemplo de web difícil: Twitch mete los anuncios dentro del vídeo, así que BlockBull usa allí un filtro especial. También puede reclamar tus drops."
+  },
+  "optResetStats": {
+    "message": "Reiniciar contadores"
+  },
+  "optPrivacy": {
+    "message": "BlockBull funciona dentro de tu navegador. Sin cuentas, sin estadísticas, sin servidores propios: las listas vienen dentro de la extensión y tus ajustes se quedan en este dispositivo."
+  },
+  "optCredits": {
+    "message": "Créditos de las listas"
+  },
+  "optIndependent": {
+    "message": "BlockBull es un proyecto independiente, sin relación con Twitch ni con los autores de las listas. Código abierto con licencia GPL-3.0."
   }
 }

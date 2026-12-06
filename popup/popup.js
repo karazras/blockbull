@@ -11,6 +11,10 @@
   Array.prototype.forEach.call(document.querySelectorAll('[data-i18n]'), function (el) {
     el.textContent = t(el.getAttribute('data-i18n'));
   });
+  Array.prototype.forEach.call(document.querySelectorAll('[data-i18n-title]'), function (el) {
+    el.title = t(el.getAttribute('data-i18n-title'));
+    el.setAttribute('aria-label', el.title);
+  });
   $('ver').textContent = 'v' + chrome.runtime.getManifest().version;
 
   var MESSAGES = {
@@ -45,6 +49,7 @@
     $('host').textContent = site.kind === 'none' ? t('popupNoSite') : site.host;
     var power = $('power');
     power.hidden = state === 'none';
+    $('pick').hidden = state !== 'on';
     power.disabled = state === 'paused' || state === 'twitch';
     power.setAttribute('aria-pressed', String(state === 'on'));
     $('powerText').textContent = {
@@ -63,6 +68,8 @@
     $('drops').checked = settings.drops;
     $('interval').value = String(settings.intervalMin);
     $('interval').disabled = !settings.drops;
+    var nLists = TSBSettings.enabledLists(settings).length;
+    $('webInfo').textContent = nLists + ' ' + t(nLists === 1 ? 'popupListOne' : 'popupListMany');
     $('adsInfo').textContent = (Number(stats.ads) || 0) + ' ' + t('statSkipped');
     $('dropsInfo').textContent = (Number(stats.drops) || 0) + ' ' + t('statClaimed');
   }
@@ -77,7 +84,7 @@
     ]).then(function (res) {
       var allow = res[1] || {};
       var sets = {};
-      ['ads', 'privacy'].forEach(function (id) { sets[id] = new Set(Array.isArray(allow[id]) ? allow[id] : []); });
+      Object.keys(allow).forEach(function (id) { sets[id] = new Set(Array.isArray(allow[id]) ? allow[id] : []); });
       var n = res[0].rulesMatchedInfo.filter(function (m) {
         return sets[m.rule.rulesetId] && !sets[m.rule.rulesetId].has(m.rule.ruleId);
       }).length;
@@ -87,6 +94,7 @@
 
   function save() {
     settings = TSBSettings.clean({
+      lists: settings.lists, // set in the settings page: keep as is
       ads: $('ads').checked,
       web: $('web').checked,
       drops: $('drops').checked,
@@ -119,7 +127,10 @@
   });
 
   chrome.storage.onChanged.addListener(function (changes, area) {
-    if (area === 'local' && changes.stats) { stats = changes.stats.newValue || stats; render(); }
+    if (area !== 'local') return;
+    if (changes.stats) stats = changes.stats.newValue || stats;
+    if (changes.settings) settings = TSBSettings.clean(changes.settings.newValue);
+    if (changes.stats || changes.settings) render();
   });
 
   // ---------- actions ----------
@@ -139,6 +150,19 @@
       // give the worker a moment to update its rule, then reload so the change applies
       setTimeout(function () { chrome.tabs.reload(site.tabId).catch(function () { /* tab closed */ }); }, 300);
     }).catch(function () { $('status').textContent = MESSAGES.error; });
+  });
+
+  $('openSettings').addEventListener('click', function () {
+    chrome.runtime.openOptionsPage().then(function () { window.close(); });
+  });
+
+  // Element picker: the service worker injects it into this tab; the popup closes so you can click the page.
+  $('pick').addEventListener('click', function () {
+    if (heroState() !== 'on') return;
+    chrome.runtime.sendMessage({ type: 'picker-start', tabId: site.tabId }).then(function (r) {
+      if (r && r.result === 'ok') window.close();
+      else $('status').textContent = t('msgPickFailed');
+    }).catch(function () { $('status').textContent = t('msgPickFailed'); });
   });
 
   $('web').addEventListener('change', function () {

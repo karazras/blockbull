@@ -10,6 +10,9 @@
     <img src="../icons/icon48.png" alt="" width="28" height="28">
     <h1>BlockBull</h1>
     <span class="ver" id="ver"></span>
+    <button class="icon-btn" id="openSettings" type="button" data-i18n-title="btnSettings">
+      <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h9M19 7h1M4 17h3M13 17h7"/><circle cx="16" cy="7" r="2.5"/><circle cx="10" cy="17" r="2.5"/></svg>
+    </button>
   </header>
 
   <section class="hero" id="hero" data-state="none">
@@ -17,16 +20,22 @@
       <div><strong id="count">–</strong><span id="countLabel" data-i18n="ringBlocked"></span></div>
     </div>
     <p class="host" id="host"></p>
-    <button class="power" id="power" type="button" aria-pressed="true" hidden>
-      <span class="power-icon" aria-hidden="true">⏻</span><span id="powerText"></span>
-    </button>
+    <div class="actions">
+      <button class="power" id="power" type="button" aria-pressed="true" hidden>
+        <span class="power-icon" aria-hidden="true">⏻</span><span id="powerText"></span>
+      </button>
+      <button class="pick" id="pick" type="button" hidden>
+        <span aria-hidden="true">⌖</span><span data-i18n="btnPick"></span>
+      </button>
+    </div>
   </section>
 
   <div class="list">
     <label class="row">
-      <span><b data-i18n="popupWeb"></b><small data-i18n="popupWebHint"></small></span>
+      <span><b data-i18n="popupWeb"></b><small id="webInfo"></small></span>
       <input type="checkbox" role="switch" id="web">
     </label>
+    <p class="group" data-i18n="popupTwitchGroup"></p>
     <label class="row">
       <span><b data-i18n="popupAds"></b><small id="adsInfo"></small></span>
       <input type="checkbox" role="switch" id="ads">
@@ -45,7 +54,7 @@
   <p id="status" role="status"></p>
 
   <footer>
-    <span data-i18n="unofficial"></span>
+    <span data-i18n="footerCredits"></span>
     <button class="link" id="reset" type="button" data-i18n="btnReset"></button>
   </footer>
 
