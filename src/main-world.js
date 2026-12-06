@@ -18,7 +18,7 @@
   var CHANNEL = 'tsb-worker-v1';
   var ORIGIN = location.origin;
   var tabId = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : String(Math.random()).slice(2);
-  var cfg = { ads: true };
+  var cfg = { ads: true, coverTitle: 'Twitch ad covered', coverText: 'BlockBull hides and mutes it. The stream comes back on its own.' };
 
   var bc = null;
   try {
@@ -27,6 +27,7 @@
       var d = e.data;
       if (!d || d.tabId !== tabId) return;
       if (d.type === 'ad-start') window.postMessage({ __tsb: 'stat', kind: 'ad' }, ORIGIN);
+      if (d.type === 'cover') { if (d.on === true) coverOn(); else coverOff(); }
     };
   } catch (e) { bc = null; }
 
@@ -36,9 +37,77 @@
     var d = e.data;
     if (!d || d[TAG] !== 'cfg' || typeof d.ads !== 'boolean') return;
     cfg.ads = d.ads;
+    if (typeof d.coverTitle === 'string' && d.coverTitle) cfg.coverTitle = d.coverTitle.slice(0, 120);
+    if (typeof d.coverText === 'string' && d.coverText) cfg.coverText = d.coverText.slice(0, 200);
+    if (!cfg.ads) uncover();
     if (bc) bc.postMessage({ type: 'cfg', tabId: tabId, ads: cfg.ads });
   });
   window.postMessage({ __tsb: 'hello' }, ORIGIN); // ask bridge.js for settings in case it loaded first
+
+  // ---------- cover ----------
+  // When Twitch serves an ad on every version of the stream, the worker lets it play (cutting it froze the
+  // video and a reload showed "offline"). The player is covered and muted until the break is over.
+  var COVER_ATTR = 'data-blockbull-cover';
+  var SAFETY_MS = 20000;   // the worker repeats "on" every playlist refresh; silence means it is gone
+  var MAX_TAIL_MS = 30000; // never wait longer than this for the buffered end of the ad
+  var cover = { on: false, safety: 0, off: 0, videos: [] };
+  var savedMuted = new WeakMap();
+  var watched = new WeakSet();
+
+  function keepMuted() { if (cover.on && savedMuted.has(this) && !this.muted) this.muted = true; }
+
+  function applyCover() {
+    Array.prototype.forEach.call(document.querySelectorAll('video'), function (v) {
+      if (!savedMuted.has(v)) { savedMuted.set(v, v.muted); cover.videos.push(v); }
+      v.muted = true;
+      if (!watched.has(v)) { watched.add(v); v.addEventListener('volumechange', keepMuted); }
+      var box = v.parentElement;
+      if (!box || box.querySelector(':scope > [' + COVER_ATTR + ']')) return;
+      if (getComputedStyle(box).position === 'static') box.style.position = 'relative';
+      var el = document.createElement('div');
+      el.setAttribute(COVER_ATTR, '');
+      el.style.cssText = 'position:absolute;inset:0;z-index:1;display:flex;flex-direction:column;align-items:center;' +
+        'justify-content:center;gap:6px;padding:16px;background:#0e0e10;color:#efeff1;text-align:center;' +
+        'font:600 16px/1.35 system-ui,"Segoe UI",sans-serif;pointer-events:none';
+      var title = document.createElement('div');
+      title.textContent = cfg.coverTitle;
+      var text = document.createElement('div');
+      text.style.cssText = 'font-weight:400;font-size:13px;color:#adadb8;max-width:420px';
+      text.textContent = cfg.coverText;
+      el.appendChild(title);
+      el.appendChild(text);
+      box.appendChild(el);
+    });
+  }
+
+  function uncover() {
+    clearTimeout(cover.safety); clearTimeout(cover.off);
+    cover.safety = cover.off = 0;
+    if (!cover.on) return;
+    cover.on = false;
+    Array.prototype.forEach.call(document.querySelectorAll('[' + COVER_ATTR + ']'), function (el) { el.remove(); });
+    cover.videos.forEach(function (v) { if (savedMuted.has(v)) { v.muted = savedMuted.get(v); savedMuted.delete(v); } });
+    cover.videos = [];
+  }
+
+  function coverOn() {
+    if (!cfg.ads) return;
+    clearTimeout(cover.off); cover.off = 0;
+    clearTimeout(cover.safety); cover.safety = setTimeout(uncover, SAFETY_MS);
+    cover.on = true;
+    applyCover(); // again on every refresh: Twitch may have rebuilt the player in between
+  }
+
+  // The playlist is ad-free again, but the player still has the end of the ad in its buffer.
+  function coverOff() {
+    if (!cover.on || cover.off) return;
+    var tail = 0;
+    Array.prototype.forEach.call(document.querySelectorAll('video'), function (v) {
+      var b = v.buffered;
+      if (b && b.length) tail = Math.max(tail, b.end(b.length - 1) - v.currentTime);
+    });
+    cover.off = setTimeout(uncover, Math.min(MAX_TAIL_MS, Math.max(0, tail) * 1000 + 1000));
+  }
 
   function readText(url) {
     var x = new XMLHttpRequest();

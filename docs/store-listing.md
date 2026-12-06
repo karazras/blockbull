@@ -25,7 +25,7 @@ Sube `dist/blockbull-<versión>.zip` (lo crea `.\scripts\package.ps1`).
 BlockBull is an ad blocker with a special filter for Twitch:
 
 • Ads and trackers blocked on every website: BlockBull includes the EasyList, EasyList Spanish and EasyPrivacy filter lists. Your browser blocks those requests itself, and empty ad boxes are hidden. You can switch it off for any site from the panel.
-• No Twitch ads: when an ad break starts, BlockBull switches the player to an ad-free version of the same stream. If none is available, it skips the ad segments instead. Ads that Twitch shows on top of the stream are stopped too.
+• No Twitch ads: when an ad break starts, BlockBull switches the player to an ad-free version of the same stream. If none is available, it covers and mutes the player until the break is over, so the stream never freezes. Ads that Twitch shows on top of the stream are stopped too.
 • Keeps your quality: it only switches to a stream in the same video format, so 1080p and 1440p keep working.
 • Drops claimed for you: while a Twitch channel is open, BlockBull checks your drops inventory every few minutes (5–60, you choose) in a muted background tab and presses "Claim" for you.
 • Simple panel: turn each feature on or off, switch blocking off for the current site, see how many Twitch ads were skipped and drops claimed, or claim right now. The icon shows how many requests were blocked on the current page.
@@ -51,7 +51,7 @@ BlockBull is an independent project. It is not affiliated with, endorsed by or s
 BlockBull es un bloqueador de anuncios con un filtro especial para Twitch:
 
 • Anuncios y rastreadores bloqueados en todas las webs: BlockBull incluye las listas EasyList, EasyList Spanish y EasyPrivacy. El propio navegador bloquea esas peticiones y se ocultan los huecos de los anuncios. Puedes apagarlo en cualquier web desde el panel.
-• Sin anuncios en Twitch: cuando empieza una pausa publicitaria, BlockBull cambia el reproductor a una versión del mismo directo sin anuncios. Si no la hay, se salta los trozos del anuncio. También frena los anuncios que Twitch pone por encima del directo.
+• Sin anuncios en Twitch: cuando empieza una pausa publicitaria, BlockBull cambia el reproductor a una versión del mismo directo sin anuncios. Si no la hay, tapa y silencia el reproductor hasta que acaba la pausa, sin que el directo se congele. También frena los anuncios que Twitch pone por encima del directo.
 • Mantiene tu calidad: solo cambia a una versión con el mismo formato de vídeo, así que 1080p y 1440p siguen funcionando.
 • Drops reclamados solos: mientras tengas un canal de Twitch abierto, BlockBull revisa tu inventario de drops cada pocos minutos (de 5 a 60, tú eliges) en una pestaña silenciada de fondo y pulsa "Reclamar" por ti.
 • Panel sencillo: activa o desactiva cada función, apaga el bloqueo en la web actual, mira cuántos anuncios de Twitch se han evitado y cuántos drops se han reclamado, o reclama al momento. El icono muestra cuántas peticiones se han bloqueado en la página actual.

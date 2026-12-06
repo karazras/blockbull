@@ -5,7 +5,9 @@
  *   1. When a playlist has the "stitched" ad marker, ask Twitch for a new playback token with another
  *      player type (embed, popout, autoplay, picture-by-picture), which often comes without ads.
  *   2. Serve that ad-free playlist (same quality when possible) instead of the original.
- *   3. If every backup also has ads, remove the ad segments (the player waits instead of showing the ad).
+ *   3. If every backup also has ads, let Twitch's own playlist through and tell the page, which covers and
+ *      mutes the player until the break ends. (Cutting the ad segments instead froze the video for the
+ *      whole break, and a reload during it showed the channel as offline.)
  * Everything stays local: requests only go to Twitch's own servers, anonymously (no login token).
  * Must stay self-contained: no references outside this function.
  */
@@ -35,9 +37,9 @@
     var primaryType = init && typeof init.primary === 'string' ? init.primary : null;
     var tabId = init && init.tabId;
     var realFetch = scope.fetch.bind(scope);
-    var channels = new Map(); // login -> {usherUrl, inAd, backup, lastType, failAt, pending, primary, lastClean}
+    var channels = new Map(); // login -> {usherUrl, inAd, covered, backup, lastType, failAt, pending, primary}
     var media = new Map();    // media playlist url -> {login, variant}
-    var orphanClean = new Map(); // last ad-free text of playlists not listed in any master we saw
+    var orphanAd = new Map(); // playlists not listed in any master we saw -> true while they carry an ad
     var seenClientAds = new Set(); // ids of client-side ad cues already counted
 
     var bc = null;
@@ -51,9 +53,16 @@
       }
     } catch (e) { bc = null; }
 
-    function notify(type, login) {
+    function notify(type, login, on) {
       if (!bc) return;
-      try { bc.postMessage({ type: type, tabId: tabId, login: login }); } catch (e) { /* channel closed */ }
+      try { bc.postMessage({ type: type, tabId: tabId, login: login, on: on === true }); } catch (e) { /* channel closed */ }
+    }
+
+    // The page covers and mutes the player while Twitch's own ad plays. Sent on every refresh of an ad
+    // playlist (the page drops the cover by itself if these stop), and once when the ad is over.
+    function setCover(holder, on, login) {
+      if (on) { holder.covered = true; notify('cover', login, true); return; }
+      if (holder.covered) { holder.covered = false; notify('cover', login, false); }
     }
 
     function usherLogin(url) {
@@ -227,8 +236,9 @@
       variants.forEach(function (v) { media.set(v.url, { login: login, variant: v }); });
       var prev = channels.get(login);
       channels.set(login, {
-        usherUrl: url, backup: null, pending: new Map(), primary: usedPrimary, lastClean: new Map(),
+        usherUrl: url, backup: null, pending: new Map(), primary: usedPrimary,
         inAd: prev ? prev.inAd : false,            // a master refetch mid-break is still the same break
+        covered: prev ? prev.covered : false,
         lastType: prev ? prev.lastType : null,
         failAt: prev ? prev.failAt : new Map()
       });
@@ -242,41 +252,45 @@
       var ch = channels.get(ctx.login);
       if (!ch || !H.hasAd(text)) {
         var live = dropClientAds(text, ctx.login);
-        if (ch) ch.lastClean.set(ctx.variant.url, live);
         if (ch && ch.inAd) { ch.inAd = false; notify('ad-end', ctx.login); }
+        if (ch) setCover(ch, false, ctx.login);
         return live === text ? res : rebuild(res, live); // no ad: Twitch's own response untouched
       }
       if (!ch.inAd) { ch.inAd = true; notify('ad-start', ctx.login); }
       var clean = await Promise.race([backupPlaylist(ctx.login, ch, ctx.variant), wait(WAIT_FOR_BACKUP_MS)]);
       if (typeof clean !== 'string') {
-        // Last resort, like the app: never let the ad through. Cut the ad segments; if nothing is left,
-        // repeat the last ad-free playlist so the player just waits (loading) until the break ends.
-        var stripped = H.stripAds(text);
-        var last = ch.lastClean.get(ctx.variant.url);
-        clean = stripped.kept > 0 || !last ? stripped.text : last;
+        // No ad-free version: keep the video flowing with Twitch's own playlist; the page hides the ad.
+        setCover(ch, true, ctx.login);
+        return passThrough(res, text, ctx.login);
       }
+      setCover(ch, false, ctx.login);
       return rebuild(res, dropClientAds(clean, ctx.login));
     }
 
+    function passThrough(res, text, login) {
+      var out = dropClientAds(text, login);
+      return out === text ? res : rebuild(res, out);
+    }
+
     // Safety net: a playlist from Twitch's video servers that we never saw in a master list (for
-    // example the player reused an older list) still never gets its ad segments through.
+    // example the player reused an older list) still gets its ads covered.
+    var orphanCover = { covered: false };
     async function onOrphan(input, opts, url) {
       var res = await realFetch(input, opts);
       if (!state.ads || !res.ok) return res;
       var text = await res.clone().text();
-      var last = orphanClean.get(url);
       if (!H.hasAd(text)) {
-        var live = dropClientAds(text, null);
-        if (!last && orphanClean.size > 50) orphanClean.clear();
-        orphanClean.set(url, { text: live, inAd: false });
-        return live === text ? res : rebuild(res, live);
+        orphanAd.delete(url);
+        if (!orphanAd.size) setCover(orphanCover, false, null);
+        return passThrough(res, text, null);
       }
-      if (!last || !last.inAd) notify('ad-start', null);
-      if (!last) { last = { text: null, inAd: true }; orphanClean.set(url, last); }
-      last.inAd = true;
-      var stripped = H.stripAds(text);
-      var prevText = last.text;
-      return rebuild(res, dropClientAds(stripped.kept > 0 || !prevText ? stripped.text : prevText, null));
+      if (!orphanAd.has(url)) {
+        if (orphanAd.size > 50) orphanAd.clear();
+        orphanAd.set(url, true);
+        notify('ad-start', null);
+      }
+      setCover(orphanCover, true, null);
+      return passThrough(res, text, null);
     }
 
     scope.fetch = function (input, opts) {
