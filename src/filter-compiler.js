@@ -206,8 +206,10 @@
   const PROCEDURAL_RE = /:(-abp-|has-text|contains|xpath|matches-|upward|remove|style|watch-attr|min-text-length|others|if\(|if-not|nth-ancestor|spath)/i;
 
   // Safe to put in "<selector>{display:none!important}": quotes closed, brackets matched by type,
-  // no braces, comments or trailing backslash (any of those could swallow the next CSS rule).
+  // no braces, comments or trailing backslash (any of those could swallow the next CSS rule),
+  // and outside quotes no "@" (at-rules such as @import), ";" or url()/image-set() that could load a file.
   // Returns {ok, topComma}.
+  const LOADS_RE = /^(url|image-set|image|src)\(/i;
   function checkSelector(sel) {
     if (!sel || sel.length > 1000 || /[{}\r\n\u0000-\u001f]|\/\*|\*\//.test(sel)) return { ok: false };
     const stack = [];
@@ -216,6 +218,8 @@
       const ch = sel.charAt(i);
       if (ch === '\\') { if (i === sel.length - 1) return { ok: false }; i++; continue; }
       if (quote) { if (ch === quote) quote = ''; continue; }
+      if (ch === '@' || ch === ';') return { ok: false };
+      if (LOADS_RE.test(sel.slice(i, i + 10)) && !/[a-z0-9_-]/i.test(sel.charAt(i - 1))) return { ok: false };
       if (ch === '"' || ch === "'") quote = ch;
       else if (ch === '[') stack.push(']');
       else if (ch === '(') stack.push(')');
