@@ -337,7 +337,25 @@
     return applyUnhide(out);
   }
 
-  const api = { compileNetwork, compileCosmetic, mergeCosmetic, checkSelector, selectorKey, PRIORITY };
+  function cosmeticSize(db) {
+    return Object.keys(db.keyed).length + db.complex.length + Object.keys(db.specific).length +
+      Object.keys(db.except).length + db.unhide.length + db.genericHide.length + db.elemHide.length;
+  }
+
+  // For the "My filters" box: how many lines block requests, how many hide things, and which are not understood.
+  function analyzeFilters(text) {
+    const out = { network: 0, cosmetic: 0, bad: [] };
+    for (const raw of String(text || '').split(/\r?\n/)) {
+      const line = raw.trim();
+      if (!line || line.charAt(0) === '!' || line.charAt(0) === '[') continue;
+      if (!isCosmeticLine(line) && compileNetwork(line).rules.length) out.network++;
+      else if (cosmeticSize(compileCosmetic(line))) out.cosmetic++;
+      else out.bad.push(line);
+    }
+    return out;
+  }
+
+  const api = { compileNetwork, compileCosmetic, mergeCosmetic, analyzeFilters, checkSelector, selectorKey, PRIORITY };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.BBFilters = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

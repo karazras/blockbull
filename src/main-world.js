@@ -67,12 +67,12 @@
       var el = document.createElement('div');
       el.setAttribute(COVER_ATTR, '');
       el.style.cssText = 'position:absolute;inset:0;z-index:1;display:flex;flex-direction:column;align-items:center;' +
-        'justify-content:center;gap:6px;padding:16px;background:#0e0e10;color:#efeff1;text-align:center;' +
+        'justify-content:center;gap:6px;padding:16px;background:#121212;color:#f3ede2;border-top:3px solid #e0313f;text-align:center;' +
         'font:600 16px/1.35 system-ui,"Segoe UI",sans-serif;pointer-events:none';
       var title = document.createElement('div');
       title.textContent = cfg.coverTitle;
       var text = document.createElement('div');
-      text.style.cssText = 'font-weight:400;font-size:13px;color:#adadb8;max-width:420px';
+      text.style.cssText = 'font-weight:400;font-size:13px;color:#b8afa3;max-width:420px';
       text.textContent = cfg.coverText;
       el.appendChild(title);
       el.appendChild(text);

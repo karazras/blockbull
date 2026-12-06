@@ -1,0 +1,103 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>BlockBull</title>
+<link rel="stylesheet" href="options.css">
+</head>
+<body>
+  <aside>
+    <div class="brand"><img src="../icons/icon48.png" alt="" width="32" height="32"><span>BlockBull</span><small id="ver"></small></div>
+    <nav>
+      <a href="#lists" data-i18n="optNavLists"></a>
+      <a href="#filters" data-i18n="optNavFilters"></a>
+      <a href="#sites" data-i18n="optNavSites"></a>
+      <a href="#twitch" data-i18n="optNavTwitch"></a>
+      <a href="#about" data-i18n="optNavAbout"></a>
+    </nav>
+  </aside>
+
+  <main>
+    <section id="lists">
+      <h2 data-i18n="optNavLists"></h2>
+      <label class="card master">
+        <span><b data-i18n="popupWeb"></b><small data-i18n="optWebHint"></small></span>
+        <input type="checkbox" role="switch" id="web">
+      </label>
+      <div id="listCards"></div>
+      <p class="note" data-i18n="optReloadNote"></p>
+    </section>
+
+    <section id="filters">
+      <h2 data-i18n="optNavFilters"></h2>
+      <p class="lead" data-i18n="optFiltersLead"></p>
+      <textarea id="userFilters" spellcheck="false" autocomplete="off" wrap="off"></textarea>
+      <div class="bar">
+        <span id="filtersInfo" class="note"></span>
+        <button class="ghost" id="filtersUndo" type="button" data-i18n="optUndo" disabled></button>
+        <button class="primary" id="filtersSave" type="button" data-i18n="optSave" disabled></button>
+      </div>
+      <ul id="filtersBad" class="bad" hidden></ul>
+      <details class="help">
+        <summary data-i18n="optHelpTitle"></summary>
+        <dl>
+          <dt><code>||example.com^</code></dt><dd data-i18n="optHelpBlock"></dd>
+          <dt><code>example.com##.banner</code></dt><dd data-i18n="optHelpHide"></dd>
+          <dt><code>##.cookie-popup</code></dt><dd data-i18n="optHelpHideAll"></dd>
+          <dt><code>@@||example.com^</code></dt><dd data-i18n="optHelpAllow"></dd>
+          <dt><code>! …</code></dt><dd data-i18n="optHelpComment"></dd>
+        </dl>
+      </details>
+    </section>
+
+    <section id="sites">
+      <h2 data-i18n="optNavSites"></h2>
+      <p class="lead" data-i18n="optSitesLead"></p>
+      <form id="siteForm" class="bar">
+        <input id="siteInput" type="text" data-i18n-placeholder="optSitePlaceholder" autocomplete="off" spellcheck="false">
+        <button class="primary" type="submit" data-i18n="optAdd"></button>
+      </form>
+      <ul id="siteList" class="sites"></ul>
+      <p id="sitesEmpty" class="note" data-i18n="optSitesEmpty" hidden></p>
+    </section>
+
+    <section id="twitch">
+      <h2 data-i18n="optNavTwitch"></h2>
+      <p class="lead" data-i18n="optTwitchLead"></p>
+      <label class="card">
+        <span><b data-i18n="popupAds"></b><small id="adsInfo"></small></span>
+        <input type="checkbox" role="switch" id="ads">
+      </label>
+      <label class="card">
+        <span><b data-i18n="popupDrops"></b><small id="dropsInfo"></small></span>
+        <input type="checkbox" role="switch" id="drops">
+      </label>
+      <div class="bar left">
+        <label for="interval" data-i18n="popupInterval"></label>
+        <select id="interval"></select>
+        <button class="ghost" id="reset" type="button" data-i18n="optResetStats"></button>
+      </div>
+    </section>
+
+    <section id="about">
+      <h2 data-i18n="optNavAbout"></h2>
+      <p class="lead" data-i18n="optPrivacy"></p>
+      <h3 data-i18n="optCredits"></h3>
+      <ul class="credits">
+        <li><b>EasyList, EasyList Spanish, EasyPrivacy</b> — The EasyList authors, <a href="https://easylist.to/" target="_blank" rel="noopener">easylist.to</a> · GPLv3 / CC BY-SA 3.0</li>
+        <li><b>Easylist Cookie List, Fanboy's Annoyance List</b> — The EasyList authors / Fanboy, <a href="https://easylist.to/" target="_blank" rel="noopener">easylist.to</a> · CC BY 3.0</li>
+        <li><b>Peter Lowe's list</b> — Peter Lowe, <a href="https://pgl.yoyo.org/adservers/" target="_blank" rel="noopener">pgl.yoyo.org</a></li>
+        <li><b>Malicious URL Blocklist</b> — curben, data from URLhaus by abuse.ch, <a href="https://gitlab.com/malware-filter/urlhaus-filter" target="_blank" rel="noopener">gitlab.com/malware-filter</a> · CC0 / MIT</li>
+      </ul>
+      <p class="note" data-i18n="optIndependent"></p>
+    </section>
+  </main>
+
+  <div id="toast" role="status"></div>
+
+  <script src="../src/settings.js"></script>
+  <script src="../src/web-rules.js"></script>
+  <script src="../src/filter-compiler.js"></script>
+  <script src="options.js"></script>
+</body>
+</html>

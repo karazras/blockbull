@@ -11,7 +11,7 @@ if ($LASTEXITCODE -ne 0) { throw 'Tests failed: not packaging.' }
 
 $manifest = Get-Content manifest.json -Raw -Encoding UTF8 | ConvertFrom-Json
 $version = $manifest.version
-$include = @('manifest.json', 'LICENSE', '_locales', 'src', 'popup', 'icons', 'rules')
+$include = @('manifest.json', 'LICENSE', '_locales', 'src', 'popup', 'options', 'icons', 'rules')
 
 # 2. Safety scan: nothing personal or secret may ship
 $files = foreach ($p in $include) { Get-ChildItem $p -Recurse -File -ErrorAction Stop }

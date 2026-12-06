@@ -4,8 +4,10 @@
  * background tab; drops.js presses "Claim" there and the tab is closed again.
  * Web-wide blocking: the browser applies the bundled rulesets (rules/*.json); this worker only
  * switches them on/off, keeps the "off on this site" rule and injects the hiding CSS for cosmetic.js.
+ * "My filters" (written in the settings page or picked with the element picker) are compiled here
+ * into dynamic rules and extra hiding selectors.
  */
-importScripts('settings.js', 'web-rules.js');
+importScripts('settings.js', 'web-rules.js', 'filter-compiler.js');
 
 var INVENTORY_URL = 'https://www.twitch.tv/drops/inventory?tsb=auto';
 var TWITCH_TABS = 'https://www.twitch.tv/*';
@@ -17,8 +19,10 @@ var NOT_CHANNELS = new Set([
   'activate', 'redeem', 'privacy', 'legal', 'creatorcamp', 'event', 'twitchcon'
 ]);
 
-var WEB_RULESETS = ['ads', 'privacy'];
 var SITES_RULE_ID = 1;
+var USER_RULE_BASE = 1000;   // dynamic rule ids for "My filters" start here
+var MAX_USER_RULES = 5000;   // the browser's guaranteed budget for dynamic rules
+var PICKER_TTL_MS = 10 * 60 * 1000;
 
 async function getSettings() {
   var r = await chrome.storage.local.get('settings');
@@ -121,9 +125,35 @@ async function getSitesOff() {
 
 async function syncRulesets() {
   var s = await getSettings();
-  await chrome.declarativeNetRequest.updateEnabledRulesets(s.web
-    ? { enableRulesetIds: WEB_RULESETS }
-    : { disableRulesetIds: WEB_RULESETS });
+  var on = s.web ? TSBSettings.enabledLists(s) : [];
+  await chrome.declarativeNetRequest.updateEnabledRulesets({
+    enableRulesetIds: on,
+    disableRulesetIds: TSBSettings.LIST_IDS.filter(function (id) { return on.indexOf(id) === -1; })
+  });
+}
+
+async function getUserFilters() {
+  var r = await chrome.storage.local.get('userFilters');
+  return TSBSettings.cleanUserFilters(r.userFilters);
+}
+
+// "My filters" -> dynamic rules (ids from USER_RULE_BASE). A rule the browser refuses is skipped alone.
+async function syncUserRules() {
+  var s = await getSettings();
+  var text = s.web ? await getUserFilters() : '';
+  var rules = BBFilters.compileNetwork(text).rules.slice(0, MAX_USER_RULES);
+  rules.forEach(function (r, i) { r.id = USER_RULE_BASE + i; });
+  var old = (await chrome.declarativeNetRequest.getDynamicRules())
+    .map(function (r) { return r.id; })
+    .filter(function (id) { return id >= USER_RULE_BASE; });
+  try {
+    await chrome.declarativeNetRequest.updateDynamicRules({ removeRuleIds: old, addRules: rules });
+  } catch (e) {
+    await chrome.declarativeNetRequest.updateDynamicRules({ removeRuleIds: old });
+    for (var i = 0; i < rules.length; i++) {
+      await chrome.declarativeNetRequest.updateDynamicRules({ addRules: [rules[i]] }).catch(function () { /* skip it */ });
+    }
+  }
 }
 
 // One dynamic rule lets everything through on the sites you switched off.
@@ -142,18 +172,32 @@ async function syncSites() {
 
 function setupBadge() {
   chrome.declarativeNetRequest.setExtensionActionOptions({ displayActionCountAsBadgeText: true }).catch(function () { /* old browser */ });
-  chrome.action.setBadgeBackgroundColor({ color: '#9147ff' }).catch(function () { /* fine */ });
+  chrome.action.setBadgeBackgroundColor({ color: '#c8283a' }).catch(function () { /* fine */ });
 }
 
+function fetchJson(file) {
+  return fetch(chrome.runtime.getURL('rules/' + file)).then(function (r) { return r.json(); });
+}
+
+// Hiding selectors of the lists that are on, plus "My filters", merged once and kept until either changes.
 var cosmeticDb = null;
 function getCosmeticDb() {
   if (!cosmeticDb) {
-    cosmeticDb = fetch(chrome.runtime.getURL('rules/cosmetic.json'))
-      .then(function (r) { return r.json(); })
-      .catch(function () { cosmeticDb = null; return null; });
+    var p = Promise.all([getSettings(), getUserFilters(), fetchJson('lists.json')]).then(function (res) {
+      var on = TSBSettings.enabledLists(res[0]);
+      var files = res[2].filter(function (m) { return on.indexOf(m.id) !== -1; }).map(function (m) { return m.cosmetic; });
+      return Promise.all(files.map(fetchJson)).then(function (dbs) {
+        dbs.push(BBFilters.compileCosmetic(res[1]));
+        return BBFilters.mergeCosmetic.apply(null, dbs);
+      });
+    }).catch(function () { if (cosmeticDb === p) cosmeticDb = null; return null; });
+    cosmeticDb = p;
+    return p;
   }
   return cosmeticDb;
 }
+
+function resetCosmetic() { cosmeticDb = null; }
 
 function hostOf(url) {
   var u = parse(url);
@@ -196,13 +240,16 @@ function docState(sender) {
   return d;
 }
 
-// Built CSS for the last hosts seen (same site in many frames/tabs).
-var hostCss = new Map();
+// Built CSS for the last hosts seen (same site in many frames/tabs), per merged database:
+// a new database (lists or "My filters" changed) starts with an empty cache.
+var hostCss = new WeakMap();
 function cssForHostCached(db, host) {
-  if (hostCss.has(host)) return hostCss.get(host);
+  var m = hostCss.get(db);
+  if (!m) { m = new Map(); hostCss.set(db, m); }
+  if (m.has(host)) return m.get(host);
   var css = TSBWeb.cssForHost(db, host);
-  if (hostCss.size >= 100) hostCss.delete(hostCss.keys().next().value);
-  hostCss.set(host, css);
+  if (m.size >= 100) m.delete(m.keys().next().value);
+  m.set(host, css);
   return css;
 }
 
@@ -239,6 +286,45 @@ async function onCssTokens(sender, tokens) {
   if (db) await insertCss(t.target, TSBWeb.cssForTokens(db, t.host, fresh));
 }
 
+// ---------- element picker ----------
+// The popup starts it on the active tab; the page script (src/picker.js) sends back one selector.
+// Only a tab the picker was started on, on the same site, can add a filter, and only once.
+
+async function startPicker(tabId) {
+  var tab = await chrome.tabs.get(tabId);
+  var host = hostOf(tab.url);
+  var s = await getSettings();
+  if (!host || TSBWeb.isTwitchHost(host) || !s.web) return 'unavailable';
+  var entry = {};
+  entry['picker:' + tabId] = { host: host, at: Date.now() };
+  await chrome.storage.session.set(entry);
+  await chrome.scripting.executeScript({ target: { tabId: tabId }, files: ['src/picker.js'] });
+  return 'ok';
+}
+
+async function addPicked(sender, selector) {
+  if (!sender.tab || typeof sender.tab.id !== 'number' || sender.frameId !== 0) return false;
+  var key = 'picker:' + sender.tab.id;
+  var r = await chrome.storage.session.get(key);
+  var p = r[key];
+  if (!p || Date.now() - p.at > PICKER_TTL_MS) return false;
+  var host = hostOf(sender.url);
+  if (!host || host !== p.host || typeof selector !== 'string') return false;
+  var sel = selector.trim();
+  if (!sel || sel.length > 500 || !BBFilters.checkSelector(sel).ok) return false;
+  var line = host + '##' + sel;
+  var db = BBFilters.compileCosmetic(line); // must come out as exactly this one rule for this site
+  if (!db.specific[host] || db.specific[host].length !== 1 || db.specific[host][0] !== sel) return false;
+  await chrome.storage.session.remove(key);
+  var text = await getUserFilters();
+  if (text.split(/\r?\n/).indexOf(line) !== -1) return true;
+  if (text && !/\n$/.test(text)) text += '\n';
+  text += line + '\n';
+  if (text.length > TSBSettings.MAX_USER_FILTERS) return false;
+  await chrome.storage.local.set({ userFilters: text });
+  return true;
+}
+
 chrome.runtime.onInstalled.addListener(function () {
   serial(async function () {
     var r = await chrome.storage.local.get(['settings', 'stats']);
@@ -248,7 +334,8 @@ chrome.runtime.onInstalled.addListener(function () {
     });
   }).then(function () { return serial(schedule); })
     .then(function () { return serial(syncRulesets); })
-    .then(function () { return serial(syncSites); });
+    .then(function () { return serial(syncSites); })
+    .then(function () { return serial(syncUserRules); });
 });
 
 chrome.runtime.onStartup.addListener(function () { serial(ensureAlarm); serial(syncRulesets); });
@@ -258,11 +345,15 @@ setupBadge();
 chrome.storage.onChanged.addListener(function (changes, area) {
   if (area !== 'local') return;
   if (changes.sitesOff) serial(syncSites);
+  if (changes.userFilters) { resetCosmetic(); serial(syncUserRules); }
   if (!changes.settings) return;
   var a = TSBSettings.clean(changes.settings.oldValue);
   var b = TSBSettings.clean(changes.settings.newValue);
   if (a.drops !== b.drops || a.intervalMin !== b.intervalMin) serial(schedule); // ads toggle keeps the timer
-  if (a.web !== b.web) serial(syncRulesets);
+  var listsChanged = TSBSettings.enabledLists(a).join() !== TSBSettings.enabledLists(b).join();
+  if (a.web !== b.web || listsChanged) serial(syncRulesets);
+  if (a.web !== b.web) serial(syncUserRules);
+  if (listsChanged) resetCosmetic();
 });
 
 chrome.alarms.onAlarm.addListener(function (a) {
@@ -296,6 +387,22 @@ chrome.runtime.onMessage.addListener(function (msg, sender, sendResponse) {
       .then(function (res) { sendResponse({ result: res }); })
       .catch(function () { sendResponse({ result: 'error' }); });
     return true;
+  }
+  if (msg.type === 'picker-start' && fromPopup && typeof msg.tabId === 'number') {
+    startPicker(msg.tabId)
+      .then(function (res) { sendResponse({ result: res }); })
+      .catch(function () { sendResponse({ result: 'error' }); });
+    return true;
+  }
+  if (msg.type === 'picker-add') {
+    addPicked(sender, msg.selector)
+      .then(function (ok) { sendResponse({ ok: ok }); })
+      .catch(function () { sendResponse({ ok: false }); });
+    return true;
+  }
+  if (msg.type === 'picker-cancel' && sender.tab && typeof sender.tab.id === 'number') {
+    chrome.storage.session.remove('picker:' + sender.tab.id).catch(function () { /* fine */ });
+    return false;
   }
   if (msg.type === 'reset-stats' && fromPopup) {
     serial(function () { return chrome.storage.local.set({ stats: { ads: 0, drops: 0 } }); })

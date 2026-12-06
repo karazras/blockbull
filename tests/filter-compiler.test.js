@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { compileNetwork, compileCosmetic, mergeCosmetic } = require('../scripts/filter-compiler.js');
+const { compileNetwork, compileCosmetic, mergeCosmetic } = require('../src/filter-compiler.js');
 
 function rulesOf(text) { return compileNetwork(text).rules; }
 
@@ -116,7 +116,7 @@ test('$document exception mixed with other types is skipped, not widened', () =>
 // ---------- cosmetic ----------
 
 test('checkSelector rejects anything that could swallow neighbouring CSS rules', () => {
-  const { checkSelector } = require('../scripts/filter-compiler.js');
+  const { checkSelector } = require('../src/filter-compiler.js');
   for (const bad of ['a\\', 'a[(]]', 'a[(])', 'a:not([x)]', 'a{color:red}', 'a /* x', 'a[x="y]', 'a)', 'a\nb']) {
     assert.equal(checkSelector(bad).ok, false, bad);
   }
@@ -188,4 +188,28 @@ test('mergeCosmetic joins two databases without duplicates', () => {
   const m = mergeCosmetic(a, b);
   assert.deepEqual(m.keyed['.ad'], ['.ad']);
   assert.deepEqual(m.specific['foo.com'].sort(), ['.x', '.y']);
+});
+
+test('analyzeFilters: counts blocking and hiding lines and lists the ones it cannot use', () => {
+  const { analyzeFilters } = require('../src/filter-compiler.js');
+  const r = analyzeFilters([
+    '! my notes',
+    '||tracker.example^',
+    '@@||good.example^',
+    'news.example##.banner',
+    '##.cookie-popup',
+    '@@||site.example^$elemhide',
+    'example.com##+js(nobab)',
+    '/regex[0-9]/',
+    ''
+  ].join('\n'));
+  assert.equal(r.network, 2);
+  assert.equal(r.cosmetic, 3);
+  assert.deepEqual(r.bad, ['example.com##+js(nobab)', '/regex[0-9]/']);
+});
+
+test('non-ASCII domains become punycode; paths or backslashes inside them are refused', () => {
+  const ok = compileNetwork('||bücher.de^').rules;
+  assert.deepEqual(ok[0].condition.requestDomains, ['xn--bcher-kva.de']);
+  assert.equal(compileCosmetic('bü.com/x.org##.ad').specific['x.org'], undefined);
 });
