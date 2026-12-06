@@ -78,8 +78,8 @@ test('ad playlist is swapped for an ad-free backup of the same quality', async (
   assert.deepEqual(posted.map((p) => p.type), ['ad-start']);
 });
 
-test('if every backup has ads, ad segments are stripped', async () => {
-  const { scope } = makeScope([
+test('if every backup has ads, Twitch\'s playlist plays and the page is told to cover the player', async () => {
+  const { scope, posted } = makeScope([
     ['https://gql.twitch.tv/gql', tokenReply],
     ['https://usher.ttvnw.net/', { body: masterFor('x') }],
     ['https://weaver.hls.ttvnw.net/x-720', { body: ADS }]
@@ -87,8 +87,8 @@ test('if every backup has ads, ad segments are stripped', async () => {
   workerMain(INIT, H, scope);
   await (await scope.fetch(USHER)).text();
   const out = await (await scope.fetch('https://weaver.hls.ttvnw.net/x-720.m3u8')).text();
-  assert.equal(out.includes('ads.example'), false);
-  assert.match(out, /live9\.ts/);
+  assert.equal(out, ADS); // never cut: cutting froze the video, and on reload Twitch showed "offline"
+  assert.deepEqual(posted.map((p) => [p.type, p.on]), [['ad-start', false], ['cover', true]]);
 });
 
 test('turning ads off from the page disables filtering', async () => {
@@ -145,7 +145,7 @@ test('backup playlists from unknown hosts are refused', async () => {
 const ONLY_ADS = '#EXTM3U\n#EXT-X-MEDIA-SEQUENCE:1\n#EXT-X-DATERANGE:ID="stitched-ad-y",CLASS="twitch-stitched-ad"\n' +
   '#EXTINF:2.000,Amazon\nhttps://ads.example/a.ts\n';
 
-test('a window that is only ads, with no backup, never reaches the player', async () => {
+test('loading the page during a break with no backup never hands the player an empty playlist', async () => {
   const { scope } = makeScope([
     ['https://gql.twitch.tv/gql', { body: '{"data":{}}' }],
     ['https://usher.ttvnw.net/', { body: masterFor('o') }],
@@ -154,22 +154,45 @@ test('a window that is only ads, with no backup, never reaches the player', asyn
   workerMain(INIT, H, scope);
   await (await scope.fetch(USHER)).text();
   const out = await (await scope.fetch('https://weaver.hls.ttvnw.net/o-720.m3u8')).text();
-  assert.equal(out.includes('ads.example'), false);
+  assert.match(out, /^#EXTINF/m); // an empty list made Twitch show the channel as offline
 });
 
-test('a window that is only ads repeats the last ad-free playlist (player waits)', async () => {
-  let body = CLEAN('before');
-  const { scope } = makeScope([
+test('cover: repeated "on" while the break lasts, a single "off" when the playlist is clean again', async () => {
+  let body = ONLY_ADS;
+  const { scope, posted } = makeScope([
     ['https://gql.twitch.tv/gql', { body: '{"data":{}}' }],
     ['https://usher.ttvnw.net/', { body: masterFor('o') }],
     ['https://weaver.hls.ttvnw.net/o-720', () => ({ body })]
   ]);
   workerMain(INIT, H, scope);
   await (await scope.fetch(USHER)).text();
-  await (await scope.fetch('https://weaver.hls.ttvnw.net/o-720.m3u8')).text();
-  body = ONLY_ADS;
-  const out = await (await scope.fetch('https://weaver.hls.ttvnw.net/o-720.m3u8')).text();
-  assert.equal(out, CLEAN('before'));
+  const url = 'https://weaver.hls.ttvnw.net/o-720.m3u8';
+  await (await scope.fetch(url)).text();
+  await (await scope.fetch(url)).text();
+  body = CLEAN('after');
+  assert.equal(await (await scope.fetch(url)).text(), CLEAN('after'));
+  await (await scope.fetch(url)).text();
+  const covers = posted.filter((p) => p.type === 'cover').map((p) => p.on);
+  assert.deepEqual(covers, [true, true, false]);
+  assert.equal(posted.filter((p) => p.type === 'ad-start').length, 1);
+});
+
+test('cover is lifted when an ad-free backup turns up later in the break', async () => {
+  let backupOk = false;
+  const { scope, posted } = makeScope([
+    ['https://gql.twitch.tv/gql', tokenReply],
+    ['https://usher.ttvnw.net/', (url) => ({ body: url.includes('tok-') ? masterFor('bk') : masterFor('o') })],
+    ['https://weaver.hls.ttvnw.net/o-720', { body: ADS }],
+    ['https://weaver.hls.ttvnw.net/bk-720', () => ({ body: backupOk ? CLEAN('bk') : ADS })]
+  ]);
+  const hook = workerMain(INIT, H, scope);
+  await (await scope.fetch(USHER)).text();
+  const url = 'https://weaver.hls.ttvnw.net/o-720.m3u8';
+  assert.equal(await (await scope.fetch(url)).text(), ADS);
+  backupOk = true;
+  hook.channels.get('somechannel').failAt.clear(); // skip the 10 s retry pause
+  assert.match(await (await scope.fetch(url)).text(), /bk\.ts/);
+  assert.deepEqual(posted.filter((p) => p.type === 'cover').map((p) => p.on), [true, false]);
 });
 
 test('with primary "embed", the embed version plays from the start when it has the same qualities', async () => {
@@ -213,7 +236,7 @@ test('with primary "embed", viewers Twitch shows no ads to keep their own versio
   assert.equal(calls.some((c) => c.url.includes('gql.twitch.tv')), false);
 });
 
-test('during an ad on 1440p HEVC, an H.264-only backup is not used (ads stripped instead)', async () => {
+test('during an ad on 1440p HEVC, an H.264-only backup is not used (ad covered instead)', async () => {
   const hevcMaster = '#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=9000000,RESOLUTION=2560x1440,CODECS="hev1.1.6.L150.90,mp4a.40.2",' +
     'VIDEO="chunked",FRAME-RATE=60.000\nhttps://weaver.hls.ttvnw.net/orig-1440.m3u8\n';
   const h264Backup = '#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=6000000,RESOLUTION=1920x1080,CODECS="avc1.64002A,mp4a.40.2",' +
@@ -229,8 +252,7 @@ test('during an ad on 1440p HEVC, an H.264-only backup is not used (ads stripped
   const out = await (await scope.fetch('https://weaver.hls.ttvnw.net/orig-1440.m3u8')).text();
   assert.equal(out.includes('wrongcodec'), false);
   assert.equal(calls.some((c) => c.url.includes('bk-1080')), false);
-  assert.match(out, /live9\.ts/);
-  assert.equal(out.includes('ads.example'), false);
+  assert.equal(out, ADS);
 });
 
 test('switching quality during an ad never reuses a search made for another quality', async () => {
@@ -275,20 +297,22 @@ test('hook installs only once per worker', () => {
   assert.equal(workerMain(INIT, H, scope), null);
 });
 
-test('an ad playlist from a video server the filter never saw in a master list is still cleaned', async () => {
+test('an ad playlist from a video server the filter never saw in a master list is still covered', async () => {
   let body = CLEAN('known-before');
-  const { scope } = makeScope([
+  const { scope, posted } = makeScope([
     ['https://video-weaver.example.hls.ttvnw.net/unknown', () => ({ body })]
   ]);
   workerMain(INIT, H, scope);
   const url = 'https://video-weaver.example.hls.ttvnw.net/unknown/index.m3u8';
   assert.equal(await (await scope.fetch(url)).text(), CLEAN('known-before'));
   body = ADS;
-  const out = await (await scope.fetch(url)).text();
-  assert.equal(out.includes('ads.example'), false);
-  assert.equal(out.includes('live9.ts'), true);
+  assert.equal(await (await scope.fetch(url)).text(), ADS);
   body = ONLY_ADS;
-  assert.equal(await (await scope.fetch(url)).text(), CLEAN('known-before'));
+  assert.equal(await (await scope.fetch(url)).text(), ONLY_ADS);
+  body = CLEAN('after');
+  await (await scope.fetch(url)).text();
+  assert.deepEqual(posted.filter((p) => p.type === 'cover').map((p) => p.on), [true, true, false]);
+  assert.equal(posted.filter((p) => p.type === 'ad-start').length, 1);
 });
 
 test('playlists from other hosts are never touched', async () => {

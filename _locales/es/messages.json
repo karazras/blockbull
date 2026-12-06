@@ -97,5 +97,13 @@
   },
   "statClaimed": {
     "message": "reclamados"
+  },
+  "coverTitle": {
+    "message": "Anuncio de Twitch tapado",
+    "description": "Shown over the Twitch player while an ad is hidden"
+  },
+  "coverText": {
+    "message": "BlockBull lo tapa y lo silencia. El directo vuelve solo al terminar.",
+    "description": "Second line of the cover shown over the Twitch player"
   }
 }

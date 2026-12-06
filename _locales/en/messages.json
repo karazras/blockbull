@@ -97,5 +97,13 @@
   },
   "statClaimed": {
     "message": "claimed"
+  },
+  "coverTitle": {
+    "message": "Twitch ad covered",
+    "description": "Shown over the Twitch player while an ad is hidden"
+  },
+  "coverText": {
+    "message": "BlockBull hides and mutes it. The stream comes back on its own.",
+    "description": "Second line of the cover shown over the Twitch player"
   }
 }

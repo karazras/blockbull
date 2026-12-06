@@ -9,7 +9,10 @@
   var lastStat = 0;
 
   function postCfg() {
-    window.postMessage({ __tsb: 'cfg', ads: current.ads }, ORIGIN);
+    window.postMessage({
+      __tsb: 'cfg', ads: current.ads,
+      coverTitle: chrome.i18n.getMessage('coverTitle'), coverText: chrome.i18n.getMessage('coverText')
+    }, ORIGIN);
   }
 
   chrome.storage.local.get('settings').then(function (r) {
