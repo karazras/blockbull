@@ -7,20 +7,20 @@
   body.stage {
     width: 1280px; height: 800px; display: grid; grid-template-columns: 1fr 420px;
     align-items: center; gap: 72px; padding: 0 110px; box-sizing: border-box;
-    background: radial-gradient(1100px 700px at 15% 20%, #123321 0%, #0b0e11 62%);
-    font-family: system-ui, "Segoe UI", sans-serif; color: #e8edf2;
+    background: radial-gradient(1100px 700px at 15% 20%, #3a1016 0%, #0f0f0f 62%);
+    font-family: system-ui, "Segoe UI", sans-serif; color: #f3ede2;
   }
   .brand { display: flex; align-items: center; gap: 22px; margin-bottom: 34px; }
   .brand img { width: 104px; height: 104px; }
   .brand span { font-size: 64px; font-weight: 800; letter-spacing: -1px; }
   h2 { font-size: 46px; line-height: 1.12; margin: 0 0 26px; font-weight: 750; letter-spacing: -0.5px; }
-  ul { list-style: none; padding: 0; margin: 0; font-size: 24px; line-height: 1.45; color: #cfd8e0; }
+  ul { list-style: none; padding: 0; margin: 0; font-size: 24px; line-height: 1.45; color: #d9d1c5; }
   li { padding-left: 34px; position: relative; margin-bottom: 12px; }
-  li::before { content: ""; position: absolute; left: 0; top: 11px; width: 14px; height: 14px; border-radius: 50%; background: #22c55e; }
-  .note { margin-top: 30px; font-size: 16px; color: #8593a0; }
+  li::before { content: ""; position: absolute; left: 0; top: 11px; width: 14px; height: 14px; border-radius: 50%; background: #e0313f; }
+  .note { margin-top: 30px; font-size: 16px; color: #9a9086; max-width: 520px; }
   .popup {
-    width: 300px; background: var(--bg); border: 1px solid #222c35; border-radius: 12px; overflow: hidden;
-    box-shadow: 0 30px 80px rgba(0,0,0,.6); transform: scale(1.32); transform-origin: center;
+    width: 300px; background: var(--bg); border: 1px solid #2a2a2a; border-radius: 12px; overflow: hidden;
+    box-shadow: 0 30px 80px rgba(0,0,0,.6); transform: scale(1.22); transform-origin: center;
   }
   .popup footer { padding-top: 10px; }
 </style>
@@ -34,41 +34,45 @@
   </section>
 
   <div class="popup">
-    <header><img src="../logo.svg" alt="" width="28" height="28"><h1>BlockBull</h1><span class="ver">v1.2.0</span></header>
+    <header><img src="../logo.svg" alt="" width="28" height="28"><h1>BlockBull</h1><span class="ver">v1.3.0</span>
+      <button class="icon-btn" type="button"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h9M19 7h1M4 17h3M13 17h7"/><circle cx="16" cy="7" r="2.5"/><circle cx="10" cy="17" r="2.5"/></svg></button></header>
     <section class="hero" data-state="on">
       <div class="ring"><div><strong>37</strong><span data-t="ring"></span></div></div>
       <p class="host">news.example.com</p>
-      <button class="power" type="button"><span class="power-icon">⏻</span><span data-t="power"></span></button>
+      <div class="actions">
+        <button class="power" type="button"><span class="power-icon">⏻</span><span data-t="power"></span></button>
+        <button class="pick" type="button"><span>⌖</span><span data-t="pick"></span></button>
+      </div>
     </section>
     <div class="list">
-      <label class="row"><span><b data-t="web"></b><small>EasyList · EasyPrivacy</small></span><input type="checkbox" role="switch" checked></label>
+      <label class="row"><span><b data-t="web"></b><small data-t="webInfo"></small></span><input type="checkbox" role="switch" checked></label>
+      <p class="group">Twitch</p>
       <label class="row"><span><b data-t="ads"></b><small data-t="adsInfo"></small></span><input type="checkbox" role="switch" checked></label>
       <label class="row"><span><b data-t="drops"></b><small data-t="dropsInfo"></small></span><input type="checkbox" role="switch" checked></label>
-      <div class="sub"><span data-t="every"></span><select><option>15 min</option></select><button class="link" type="button" data-t="check"></button></div>
     </div>
-    <footer><span data-t="unofficial"></span><button class="link" type="button" data-t="reset"></button></footer>
+    <footer><span data-t="credits"></span><button class="link" type="button" data-t="reset"></button></footer>
   </div>
 <script>
   var T = {
     en: {
-      title: 'Ads blocked on every site.<br>Twitch included.',
-      b1: 'Blocks ads and trackers on every website',
-      b2: 'Twitch ad breaks swapped for the ad-free stream',
-      b3: 'Claims your Twitch drops while you watch',
-      note: 'Runs in your browser. No accounts, no tracking, no data collected.',
-      ring: 'blocked here', power: 'Protected on this site', web: 'All websites', ads: 'Twitch ads', adsInfo: '128 skipped',
-      drops: 'Auto-claim drops', dropsInfo: '9 claimed', every: 'Every', check: 'Claim now', reset: 'Reset',
-      unofficial: 'Unofficial · EasyList lists (GPLv3 / CC BY-SA)'
+      title: 'Ads blocked on every site.<br>Even the hard ones.',
+      b1: 'Blocks ads, trackers and dangerous sites',
+      b2: 'Hides cookie notices and anything you click',
+      b3: 'Your own filters, written your way',
+      note: 'Works on tough sites like Twitch. Runs in your browser: no accounts, no tracking, no data collected.',
+      ring: 'blocked here', power: 'Protected on this site', pick: 'Hide an element', web: 'All websites', webInfo: '5 filter lists on',
+      ads: 'Twitch ads', adsInfo: '128 skipped', drops: 'Auto-claim drops', dropsInfo: '9 claimed', reset: 'Reset',
+      credits: 'Filter lists by their authors · credits in Settings'
     },
     es: {
-      title: 'Webs sin anuncios.<br>Twitch incluido.',
-      b1: 'Bloquea anuncios y rastreadores en cada web',
-      b2: 'En Twitch cambia el anuncio por el directo limpio',
-      b3: 'Reclama tus drops de Twitch mientras ves',
-      note: 'Funciona en tu navegador. Sin cuentas, sin rastreo, sin recoger datos.',
-      ring: 'bloqueados aquí', power: 'Protegido en esta web', web: 'Todas las webs', ads: 'Anuncios de Twitch', adsInfo: '128 evitados',
-      drops: 'Drops automáticos', dropsInfo: '9 reclamados', every: 'Cada', check: 'Reclamar ahora', reset: 'Reiniciar',
-      unofficial: 'No oficial · Listas EasyList (GPLv3 / CC BY-SA)'
+      title: 'Webs sin anuncios.<br>Hasta las difíciles.',
+      b1: 'Bloquea anuncios, rastreadores y webs peligrosas',
+      b2: 'Oculta avisos de cookies y lo que tú elijas',
+      b3: 'Tus propios filtros, a tu manera',
+      note: 'Funciona en webs difíciles como Twitch. Todo en tu navegador: sin cuentas, sin rastreo, sin recoger datos.',
+      ring: 'bloqueados aquí', power: 'Protegido en esta web', pick: 'Ocultar un elemento', web: 'Todas las webs', webInfo: '5 listas de filtros activas',
+      ads: 'Anuncios de Twitch', adsInfo: '128 evitados', drops: 'Drops automáticos', dropsInfo: '9 reclamados', reset: 'Reiniciar',
+      credits: 'Listas de sus autores · créditos en Ajustes'
     }
   };
   var lang = new URLSearchParams(location.search).get('lang') === 'es' ? 'es' : 'en';

@@ -1,21 +1,31 @@
 # BlockBull
 
-Extensión para Brave y Chrome que:
+Bloqueador de anuncios para Brave y Chrome, al estilo de uBlock Origin Lite:
 
-- **Bloquea anuncios y rastreadores en todas las webs**, como uBlock Origin Lite. Lleva dentro las listas EasyList, EasyList Spanish y EasyPrivacy, convertidas en reglas que aplica el propio navegador, y oculta los huecos que dejan los anuncios. Se puede apagar en una web concreta desde el panel. En Twitch no actúa: ahí se encarga el filtro propio.
-- **Quita los anuncios de Twitch.** Igual que la app Twitch Soberano: desde el principio reproduce la versión "embed" del directo (casi no lleva anuncios) si tiene las mismas calidades; si no, usa la normal. Cuando empieza un anuncio, cambia a otra versión del mismo directo sin anuncios y con el mismo formato de vídeo, así que el 1080p y el 1440p siguen funcionando. Si no hay ninguna, tapa el reproductor y lo silencia hasta que acaba la pausa; el directo sigue solo, sin congelarse.
-- **Quita también los anuncios "aparte".** Twitch ahora a veces deja el directo limpio y pone el anuncio por encima, descargándolo de sus servidores de anuncios. BlockBull borra la señal que lo activa y corta esas descargas (solo `edge.ads.twitch.tv` y `vaes.amazon-adsystem.com`).
-- **Reclama tus drops solo.** Mientras tengas un canal de Twitch abierto, cada X minutos abre tu inventario de drops en una pestaña silenciada de fondo, pulsa "Reclamar" y la cierra.
+- **Bloquea anuncios y rastreadores en todas las webs.** Lleva dentro listas de filtros públicas convertidas en reglas que aplica el propio navegador, y oculta los huecos que dejan los anuncios.
+- **Listas que eliges tú** desde la página de ajustes:
+  - Anuncios (EasyList y EasyList Spanish)
+  - Rastreadores (EasyPrivacy)
+  - Servidores de anuncios y rastreo (lista de Peter Lowe)
+  - Webs peligrosas (URLhaus)
+  - Avisos de cookies y Molestias (listas de Fanboy), que vienen apagadas
+- **Ocultar un elemento.** Desde el panel pulsas cualquier cosa de una web (un banner, un aviso) y queda oculta para siempre en esa web.
+- **Mis filtros.** Puedes escribir tus propias reglas con la misma forma que uBlock Origin o Adblock Plus. Por ejemplo, `||dominio.com^` bloquea un dominio y `web.com##.banner` oculta algo en una web.
+- **Webs desactivadas.** Apagas el bloqueo en una web desde el panel, y la lista se puede editar en ajustes.
+- **Funciona también en webs difíciles, como Twitch.** Twitch mete los anuncios dentro del vídeo, así que ahí BlockBull usa un filtro especial:
+  - Cuando empieza un anuncio, cambia a otra versión del mismo directo sin anuncios y con el mismo formato de vídeo.
+  - Si no hay ninguna, tapa el reproductor y lo silencia hasta que acaba la pausa.
+  - Además puede reclamar tus drops solo.
 
 Todo funciona en tu navegador: sin servidores propios, sin recoger datos y sin tocar tu contraseña ni tu sesión.
-No tiene relación con Twitch.
+No tiene relación con Twitch ni con los autores de las listas.
 
 ## Instalar en modo desarrollador
 
 1. Abre `brave://extensions` (o `chrome://extensions`).
 2. Activa **Modo de desarrollador**.
 3. Pulsa **Cargar descomprimida** y elige esta carpeta.
-4. Recarga las pestañas de Twitch.
+4. Recarga las pestañas que tengas abiertas.
 
 ## Publicar en la Chrome Web Store
 
@@ -36,7 +46,7 @@ Para una versión nueva, sube `version` en `manifest.json` y vuelve a ejecutar e
 node --test "tests/*.test.js"
 ```
 
-Para actualizar las listas de anuncios (descarga EasyList y EasyPrivacy y regenera `rules/`):
+Para actualizar las listas de filtros (las descarga todas y regenera `rules/`):
 
 ```powershell
 node scripts/build-rules.js
@@ -52,18 +62,22 @@ Para volver a generar el icono y las imágenes de la tienda desde `assets/`:
 
 | Archivo | Qué hace |
 |---|---|
-| `src/hls-utils.js` | Lee y limpia las listas de vídeo (HLS) y elige calidades del mismo formato |
-| `src/worker-core.js` | Filtro dentro del reproductor de Twitch: cambia a la versión sin anuncios |
-| `src/main-world.js` | Mete el filtro en el reproductor de Twitch al cargar la página |
-| `src/bridge.js` | Pasa los ajustes a la página y los contadores a la extensión |
-| `src/drops.js` | Pulsa "Reclamar" en el inventario de drops |
-| `src/background.js` | Temporizador de drops, pestaña de fondo, contadores y bloqueo en webs |
+| `src/background.js` | Activa las listas elegidas, aplica Mis filtros, las webs desactivadas, el selector de elementos, el temporizador de drops y los contadores |
+| `src/filter-compiler.js` | Convierte listas y Mis filtros en reglas del navegador y selectores (lo usan el script de listas y la extensión) |
 | `src/cosmetic.js` | En cada web, pide el CSS que oculta los huecos de anuncios |
 | `src/web-rules.js` | Decide qué selectores ocultar en cada web |
-| `scripts/filter-compiler.js` | Convierte las listas EasyList en reglas del navegador y selectores |
+| `src/picker.js` | El selector de "Ocultar un elemento" |
+| `src/settings.js` | Ajustes por defecto y su validación |
+| `src/hls-utils.js` | Twitch: lee y limpia las listas de vídeo (HLS) y elige calidades del mismo formato |
+| `src/worker-core.js` | Twitch: filtro dentro del reproductor, cambia a la versión sin anuncios |
+| `src/main-world.js` | Twitch: mete el filtro en el reproductor y tapa el vídeo si hace falta |
+| `src/bridge.js` | Twitch: pasa los ajustes a la página y los contadores a la extensión |
+| `src/drops.js` | Twitch: pulsa "Reclamar" en el inventario de drops |
 | `scripts/build-rules.js` | Descarga las listas y genera `rules/` |
 | `rules/` | Reglas generadas (no editar a mano) y `base.json`, que deja Twitch fuera de las listas |
-| `popup/`, `_locales/` | Panel de la extensión, en inglés y español |
+| `popup/` | Panel de la extensión |
+| `options/` | Página de ajustes: listas, Mis filtros, webs desactivadas, Twitch y créditos |
+| `_locales/` | Textos en inglés y español |
 | `assets/` | Logo (SVG) y plantillas de las imágenes de la tienda |
 
 ## Límites
@@ -72,9 +86,16 @@ Para volver a generar el icono y las imágenes de la tienda desde `assets/`:
 - Reclamar drops funciona con Twitch en inglés, español, francés, alemán, portugués, italiano, polaco y ruso (textos del botón en `src/drops.js`).
 - Solo funciona en www.twitch.tv, no en reproductores de Twitch incrustados en otras webs.
 - Los scripts de la propia web de Twitch podrían falsear los contadores o apagar el bloqueo en esa pestaña. No tienen acceso a tu cuenta ni a la extensión.
-- El bloqueo en webs no tiene los filtros avanzados de uBlock Origin (scriptlets, filtros por texto ni ventanas emergentes). En YouTube y webs con anti-bloqueo puede no quitarlo todo.
+- El bloqueo en webs no tiene los filtros avanzados de uBlock Origin (scriptlets, filtros por texto ni ventanas emergentes). En YouTube y webs con anti-bloqueo puede no quitarlo todo. En Mis filtros esas reglas se marcan como "sin entender".
+- Mis filtros admite hasta 5.000 reglas de bloqueo (es lo que el navegador garantiza a cada extensión).
+- El selector de elementos solo funciona en la página principal, no dentro de marcos (iframes), y no en Twitch.
 - Las normas de Twitch no permiten bloquear anuncios ni automatizar acciones. Se usa bajo la responsabilidad de cada uno.
 
 ## Licencia
 
-GPL-3.0 (ver `LICENSE`). Las listas de filtros son de los autores de EasyList (https://easylist.to/), con licencia GPLv3 / CC BY-SA 3.0; detalles en `rules/LISTS.md`.
+GPL-3.0 (ver `LICENSE`). Las listas de filtros son de sus autores; licencias y créditos en `rules/LISTS.md`:
+
+- EasyList, EasyList Spanish y EasyPrivacy: The EasyList authors (https://easylist.to/), GPLv3 / CC BY-SA 3.0.
+- Easylist Cookie List y Fanboy's Annoyance List: The EasyList authors / Fanboy, CC BY 3.0.
+- Lista de Peter Lowe (https://pgl.yoyo.org/adservers/), que su autor permite combinar y volver a publicar.
+- Malicious URL Blocklist (https://gitlab.com/malware-filter/urlhaus-filter), con datos de URLhaus (abuse.ch), CC0 / MIT.
