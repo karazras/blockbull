@@ -31,7 +31,20 @@ const LISTS = [
   { id: 'cookies', ruleset: 'cookies', url: 'https://secure.fanboy.co.nz/fanboy-cookiemonster.txt',
     license: 'CC BY 3.0', by: 'The EasyList authors / Fanboy (https://easylist.to/)' },
   { id: 'annoyances', ruleset: 'annoyances', url: 'https://secure.fanboy.co.nz/fanboy-annoyance.txt', without: 'cookies',
-    license: 'CC BY 3.0', by: 'The EasyList authors / Fanboy (https://easylist.to/)' }
+    license: 'CC BY 3.0', by: 'The EasyList authors / Fanboy (https://easylist.to/)' },
+  // regional lists: ads on local sites of each country (off by default, the browser's language one is switched on)
+  { id: 'easylistgermany', ruleset: 'germany', url: 'https://easylist.to/easylistgermany/easylistgermany.txt',
+    license: 'GPLv3 / CC BY-SA 3.0', by: 'The EasyList authors (https://easylist.to/)' },
+  { id: 'listefr', ruleset: 'france', url: 'https://easylist-downloads.adblockplus.org/liste_fr.txt',
+    license: 'CC BY-SA 3.0', by: 'Liste FR authors (https://forums.lanik.us/viewforum.php?f=91)' },
+  { id: 'easylistitaly', ruleset: 'italy', url: 'https://easylist-downloads.adblockplus.org/easylistitaly.txt',
+    license: 'GPLv3 / CC BY-SA 3.0', by: 'The EasyList authors (https://easylist.to/)' },
+  { id: 'easylistportuguese', ruleset: 'portuguese', url: 'https://easylist-downloads.adblockplus.org/easylistportuguese.txt',
+    license: 'GPLv3 / CC BY-SA 3.0', by: 'The EasyList authors (https://easylist.to/)' },
+  { id: 'easylistdutch', ruleset: 'dutch', url: 'https://easylist-downloads.adblockplus.org/easylistdutch.txt',
+    license: 'GPLv3 / CC BY-SA 3.0', by: 'The EasyList authors (https://easylist.to/)' },
+  { id: 'easylistpolish', ruleset: 'polish', url: 'https://easylist-downloads.adblockplus.org/easylistpolish.txt',
+    license: 'GPLv3 / CC BY-SA 3.0', by: 'The EasyList authors (https://easylist.to/)' }
 ];
 
 async function load(list, offline) {
