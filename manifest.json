@@ -34,6 +34,11 @@
         "path": "rules/ads.json"
       },
       {
+        "id": "ublock",
+        "enabled": true,
+        "path": "rules/ublock.json"
+      },
+      {
         "id": "privacy",
         "enabled": true,
         "path": "rules/privacy.json"
@@ -128,6 +133,7 @@
         "*://*.twitch.tv/*"
       ],
       "js": [
+        "src/procedural.js",
         "src/cosmetic.js"
       ],
       "run_at": "document_start",
@@ -165,6 +171,16 @@
         "http://*/*",
         "https://*/*"
       ]
+    },
+    {
+      "resources": [
+        "resources/*"
+      ],
+      "matches": [
+        "http://*/*",
+        "https://*/*"
+      ],
+      "use_dynamic_url": true
     }
   ]
 }

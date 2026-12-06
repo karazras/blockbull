@@ -81,6 +81,7 @@
 
   send({ type: 'css-host' }).then(function (r) {
     if (!r || r.off) { off = true; return; }
+    if (Array.isArray(r.procedural) && r.procedural.length && window.BBProcedural) window.BBProcedural.start(r.procedural);
     if (document.documentElement) start();
   });
 })();

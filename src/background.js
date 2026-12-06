@@ -194,6 +194,49 @@ async function syncSiteRules() {
   }
 }
 
+// ---------- scriptlets ----------
+// Each list with scriptlets has page scripts (rules/scriptlets-<list>-N.js) for the sites it names.
+// They are registered in the page's own world, before its scripts, only for those sites; never on
+// Twitch (BlockBull has its own code there), on sites you switched off or on "site#@#+js()" in My filters.
+
+var SCRIPTLET_PREFIX = 'bb-sl-';
+
+async function scriptletExcludes() {
+  var hosts = (await getSitesOff()).slice();
+  var text = await getUserFilters();
+  text.split(/\r?\n/).forEach(function (line) {
+    var m = /^([^\s#]+)#@#\+js\(\)$/.exec(line.trim());
+    if (m) m[1].split(',').forEach(function (h) { h = TSBWeb.normalizeHost(h); if (h && hosts.indexOf(h) === -1) hosts.push(h); });
+  });
+  return TSBSiteRules.matchPatterns(hosts).concat(['*://twitch.tv/*', '*://*.twitch.tv/*']);
+}
+
+async function syncScriptlets() {
+  var s = await getSettings();
+  var on = s.web ? TSBSettings.enabledLists(s) : [];
+  var meta = await fetchJson('lists.json');
+  var exclude = await scriptletExcludes();
+  var want = [];
+  for (var i = 0; i < meta.length; i++) {
+    var m = meta[i];
+    if (!m.scriptlets || on.indexOf(m.id) === -1) continue;
+    var index = await fetchJson(m.scriptlets);
+    index.forEach(function (shard) {
+      if (!shard.hosts.length) return;
+      want.push({
+        id: SCRIPTLET_PREFIX + shard.file.replace(/\.js$/, ''), js: ['rules/' + shard.file],
+        matches: TSBSiteRules.matchPatterns(shard.hosts), excludeMatches: exclude,
+        runAt: 'document_start', allFrames: true, world: 'MAIN'
+      });
+    });
+  }
+  var old = (await chrome.scripting.getRegisteredContentScripts())
+    .map(function (c) { return c.id; })
+    .filter(function (id) { return id.indexOf(SCRIPTLET_PREFIX) === 0; });
+  if (old.length) await chrome.scripting.unregisterContentScripts({ ids: old });
+  if (want.length) await chrome.scripting.registerContentScripts(want);
+}
+
 // ---------- malware warning page ----------
 // The malware list (rules/malware.json) blocks what a page loads from those sites; the page itself
 // is sent to blocked/blocked.html, which shows the address and lets you go back or enter anyway.
@@ -332,10 +375,13 @@ function cssForHostCached(db, host) {
   var m = hostCss.get(db);
   if (!m) { m = new Map(); hostCss.set(db, m); }
   if (m.has(host)) return m.get(host);
-  var css = TSBWeb.cssForHost(db, host);
+  var proc = TSBWeb.proceduralForHost(db, host).slice(0, 300)
+    .map(function (raw) { return BBFilters.parseProcedural(raw); })
+    .filter(Boolean);
+  var entry = { css: TSBWeb.cssForHost(db, host), procedural: proc };
   if (m.size >= 100) m.delete(m.keys().next().value);
-  m.set(host, css);
-  return css;
+  m.set(host, entry);
+  return entry;
 }
 
 function insertCss(target, css) {
@@ -348,11 +394,12 @@ async function onCssHost(sender) {
   if (!t) return { off: true };
   var db = await getCosmeticDb();
   if (!db) return { off: true };
+  var forHost = cssForHostCached(db, t.host);
   if (!t.doc.hostDone) {
     t.doc.hostDone = true;
-    await insertCss(t.target, cssForHostCached(db, t.host));
+    await insertCss(t.target, forHost.css);
   }
-  return { off: false };
+  return { off: false, procedural: forHost.procedural };
 }
 
 async function onCssTokens(sender, tokens) {
@@ -465,7 +512,8 @@ chrome.runtime.onInstalled.addListener(function () {
     .then(function () { return serial(syncSites); })
     .then(function () { return serial(syncUserRules); })
     .then(function () { return serial(syncMalwarePage); })
-    .then(function () { return serial(syncSiteRules); });
+    .then(function () { return serial(syncSiteRules); })
+    .then(function () { return serial(syncScriptlets); });
 });
 
 chrome.runtime.onStartup.addListener(function () { serial(ensureAlarm); serial(syncRulesets); });
@@ -476,13 +524,14 @@ chrome.storage.onChanged.addListener(function (changes, area) {
   if (area !== 'local') return;
   if (changes.sitesOff) serial(syncSites);
   if (changes.siteRules || changes.sitesOff) serial(syncSiteRules);
+  if (changes.sitesOff || changes.userFilters) serial(syncScriptlets);
   if (changes.userFilters) { resetCosmetic(); serial(syncUserRules); }
   if (!changes.settings) return;
   var a = TSBSettings.clean(changes.settings.oldValue);
   var b = TSBSettings.clean(changes.settings.newValue);
   if (a.drops !== b.drops || a.intervalMin !== b.intervalMin) serial(schedule); // ads toggle keeps the timer
   var listsChanged = TSBSettings.enabledLists(a).join() !== TSBSettings.enabledLists(b).join();
-  if (a.web !== b.web || listsChanged) serial(syncRulesets);
+  if (a.web !== b.web || listsChanged) { serial(syncRulesets); serial(syncScriptlets); }
   if (a.web !== b.web) { serial(syncUserRules); serial(syncSiteRules); }
   if (a.web !== b.web || a.lists.malware !== b.lists.malware) serial(syncMalwarePage);
   if (listsChanged) resetCosmetic();

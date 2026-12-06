@@ -60,7 +60,7 @@ test('$important blocks outrank exceptions', () => {
 test('unsupported or risky filters are skipped, never broadened', () => {
   const r = rulesOf([
     '||pop.com^$popup',
-    '||x.com/a.js$redirect=noopjs',
+    '||x.com/a.js$redirect=google-ima.js',
     '||x.com^$csp=script-src none',
     '/^https?:\\/\\/[a-z]+\\.com\\/ad/',
     '||x.com^$unknownoption',
@@ -270,4 +270,126 @@ test('removeparam: exceptions with a path or domain= keep the parameter on that 
   const r = rulesOf('$removeparam=utm_source\n@@||shop.com/cart?x$removeparam=utm_source\n@@$removeparam=utm_source,domain=b.com\n' +
     '@@||app.com^$app=foo.exe,removeparam=utm_source\n');
   assert.deepEqual(r[0].condition.excludedRequestDomains, ['b.com', 'shop.com']);
+});
+
+// ---------- stubs ($redirect) ----------
+
+test('redirect: blocks and serves the bundled stub instead', () => {
+  const r = rulesOf('||ads.com/gpt.js$script,redirect=googletagservices_gpt.js\n');
+  const block = r.find((x) => x.action.type === 'block');
+  const red = r.find((x) => x.action.type === 'redirect');
+  assert.ok(block && red);
+  assert.equal(red.action.redirect.extensionPath, '/resources/googletagservices_gpt.js');
+  assert.deepEqual(red.condition.resourceTypes, ['script']);
+  assert.ok(red.priority > block.priority);
+});
+
+test('redirect: aliases, ABP rewrite names and missing types', () => {
+  const [red] = rulesOf('||t.com/pixel$redirect=1x1-transparent.gif:5\n').filter((x) => x.action.type === 'redirect');
+  assert.equal(red.action.redirect.extensionPath, '/resources/1x1.gif');
+  assert.deepEqual(red.condition.resourceTypes, ['image']);
+  const [abp] = rulesOf('||t.com/ad.js$script,rewrite=abp-resource:blank-js\n').filter((x) => x.action.type === 'redirect');
+  assert.equal(abp.action.redirect.extensionPath, '/resources/noop.js');
+});
+
+test('redirect: unknown stubs and redirect-rule are skipped, exceptions still win', () => {
+  assert.equal(rulesOf('||x.com/ima3.js$script,redirect=google-ima.js\n||y.com/a.js$redirect-rule=noop.js\n').length, 0);
+  const r = rulesOf('||ads.com/a.js$script,redirect=noop.js\n@@||ads.com/a.js$script\n');
+  const allow = r.find((x) => x.action.type === 'allow');
+  const red = r.find((x) => x.action.type === 'redirect');
+  assert.ok(allow.priority > red.priority);
+});
+
+// ---------- procedural hiding filters ----------
+
+const { parseProcedural, compileCosmetic: cc } = require('../src/filter-compiler.js');
+
+test('procedural: has-text, upward and chains', () => {
+  assert.deepEqual(parseProcedural('div.post:has-text(Sponsored)'), { sel: 'div.post', tasks: [['has-text', 'Sponsored']], action: null });
+  assert.deepEqual(parseProcedural('span:has-text(/^Ad$/i):upward(2)'), { sel: 'span', tasks: [['has-text', '/^Ad$/i'], ['upward', 2]], action: null });
+  assert.deepEqual(parseProcedural('a:upward(.card)').tasks, [['upward', '.card']]);
+  assert.deepEqual(parseProcedural('.x:-abp-contains(promo)').tasks, [['has-text', 'promo']]);
+  assert.deepEqual(parseProcedural('.feed > div:has-text(Ad) > .body').tasks, [['has-text', 'Ad'], ['spath', '> .body']]);
+});
+
+test('procedural: has/not with procedural inside, plain CSS :has/:not stays CSS', () => {
+  const p = parseProcedural('article:has(.label:has-text(Promoted))');
+  assert.equal(p.sel, 'article');
+  assert.equal(p.tasks[0][0], 'has');
+  assert.deepEqual(p.tasks[0][1], { sel: '.label', tasks: [['has-text', 'Promoted']], action: null });
+  assert.equal(parseProcedural('div:not(.a):has-text(b)').sel, 'div:not(.a)');
+  assert.equal(parseProcedural('div:has(> .ad)'), null); // plain CSS: not procedural
+  assert.equal(parseProcedural('.a:not(:has-text(keep))').tasks[0][0], 'not');
+});
+
+test('procedural: other operators and actions', () => {
+  assert.deepEqual(parseProcedural('div:matches-css(position: fixed)').tasks, [['matches-css', ['', 'position', 'fixed']]]);
+  assert.deepEqual(parseProcedural('div:matches-css-before(content: /Ad/)').tasks, [['matches-css', ['::before', 'content', '/Ad/']]]);
+  assert.deepEqual(parseProcedural(':xpath(//div[@id="a"])'), { sel: '', tasks: [['xpath', '//div[@id="a"]']], action: null });
+  assert.deepEqual(parseProcedural('p:min-text-length(200)').tasks, [['min-text-length', 200]]);
+  assert.deepEqual(parseProcedural('.x:matches-path(/news)').tasks, [['matches-path', '/news']]);
+  assert.deepEqual(parseProcedural('.overlay:remove()'), { sel: '.overlay', tasks: [], action: ['remove'] });
+  assert.deepEqual(parseProcedural('body:style(overflow: auto !important)').action, ['style', [['overflow', 'auto', true]]]);
+});
+
+test('procedural: unsafe or unknown pieces are refused', () => {
+  for (const bad of ['div:style(background: url(http://x/y.png))', 'div:style(color: red; @import x)', 'div:style(width: expression(1))',
+    'div:others()', 'div:watch-attr(class)', 'div:has-text(/(a+)+$/', 'div:upward(0)', 'div:upward(300)', 'div:remove(x)',
+    'div:remove():has-text(a)', 'div{}:has-text(a)', ':has-text(a)', 'div:has-text(a)x']) {
+    assert.equal(parseProcedural(bad), null, bad);
+  }
+});
+
+test('procedural: only site-specific ones are kept, exceptions apply', () => {
+  const db = cc('example.com##div:has-text(Ad)\nexample.com#?#.box:-abp-has(.sponsor)\n##div:has-text(Ad)\nexample.com#@#div:has-text(Ad)\nother.com##.x:remove()\n');
+  assert.deepEqual(db.procedural['example.com'], ['div:has-text(Ad)', '.box:-abp-has(.sponsor)']);
+  assert.deepEqual(db.except['example.com'], ['div:has-text(Ad)']);
+  assert.deepEqual(db.procedural['other.com'], ['.x:remove()']);
+  assert.equal(Object.keys(db.keyed).length + db.complex.length, 0);
+});
+
+// ---------- scriptlets ----------
+
+const { parseScriptlet, compileScriptlets, SCRIPTLETS } = require('../src/filter-compiler.js');
+
+test('scriptlets: names, aliases and arguments', () => {
+  assert.deepEqual(parseScriptlet('+js(set, adsOk, true)'), ['set-constant', 'adsOk', 'true']);
+  assert.deepEqual(parseScriptlet('+js(aopr.js, document.write)'), ['abort-on-property-read', 'document.write']);
+  assert.deepEqual(parseScriptlet("+js(acs, $, '/ad,block/')"), ['abort-current-script', '$', '/ad,block/']);
+  assert.deepEqual(parseScriptlet('+js(nostif, a\\, b, 1000)'), ['no-setTimeout-if', 'a, b', '1000']);
+  assert.equal(parseScriptlet('+js(trusted-set, x, 1)'), null);       // not in our library
+  assert.equal(parseScriptlet('+js(set, a, b'), null);                // broken
+  assert.equal(parseScriptlet('+js()'), null);
+});
+
+test('scriptlets: only site-specific, exceptions per call or for all', () => {
+  const d = compileScriptlets([
+    'a.com,b.com##+js(set, x, true)',
+    'a.com##+js(aopr, y)',
+    '##+js(set, z, false)',               // generic: skipped
+    'google.*##+js(set, g, 1)',           // entity: skipped
+    'sub.a.com#@#+js(aopr, y)',
+    'c.com#@#+js()',
+    '#@#+js(set, x, true)\nd.com##+js(set, x, true)\n'.split('\n')[1]
+  ].join('\n'));
+  assert.deepEqual(d.calls, [['set-constant', 'x', 'true'], ['abort-on-property-read', 'y']]);
+  assert.deepEqual(d.specific['a.com'], [0, 1]);
+  assert.deepEqual(d.specific['b.com'], [0]);
+  assert.deepEqual(d.specific['d.com'], [0]);
+  assert.deepEqual(d.except['sub.a.com'], [1]);
+  assert.deepEqual(d.except['c.com'], [-1]);
+  assert.equal(d.specific['google.*'], undefined);
+});
+
+test('scriptlets: a generic exception switches that call off everywhere', () => {
+  const d = compileScriptlets('a.com##+js(set, x, true)\n#@#+js(set, x, true)\n');
+  assert.equal(Object.keys(d.specific).length, 0);
+});
+
+test('scriptlets: every name the compiler accepts exists in the library', () => {
+  global.window = { addEventListener() {}, setTimeout };
+  global.document = {};
+  const lib = require('../src/scriptlets-lib.js')();
+  for (const name of new Set(Object.values(SCRIPTLETS))) assert.equal(typeof lib[name], 'function', name);
+  delete global.window; delete global.document;
 });

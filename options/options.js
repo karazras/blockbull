@@ -61,7 +61,12 @@
       sw.addEventListener('change', function () {
         var lists = Object.assign({}, settings.lists);
         lists[id] = sw.checked;
-        saveSettings({ lists: lists }).then(function () { toast(t('optSaved')); });
+        // the browser guarantees room for 30,000 rules; past that it depends on other extensions
+        var room = sw.checked && m && m.rules ? chrome.declarativeNetRequest.getAvailableStaticRuleCount() : Promise.resolve(Infinity);
+        room.then(function (n) {
+          if (m && m.rules > n) { sw.checked = false; toast(t('optNoRoom')); return; }
+          return saveSettings({ lists: lists }).then(function () { toast(t('optSaved')); });
+        });
       });
       label.append(text, sw);
       box.append(label);

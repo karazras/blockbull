@@ -166,6 +166,12 @@
   "list_ads_desc": {
     "message": "EasyList and EasyList Spanish."
   },
+  "list_ublock": {
+    "message": "uBlock filters"
+  },
+  "list_ublock_desc": {
+    "message": "The uBlock Origin team's own lists: ads, trackers, malware, anti-adblock walls and fixes for sites that break. Includes the page scripts (scriptlets) that switch off ad and anti-adblock code."
+  },
   "list_privacy": {
     "message": "Trackers"
   },
@@ -449,5 +455,8 @@
   },
   "optSiteRuleRemoved": {
     "message": "Settings for that site removed"
+  },
+  "optNoRoom": {
+    "message": "The browser has no room for this list's rules. Switch another list off and try again."
   }
 }

@@ -98,6 +98,20 @@
     return toCss(out);
   }
 
+  // Procedural filters for this site (raw text, parsed by the worker), minus exceptions.
+  function proceduralForHost(db, host) {
+    host = normalizeHost(host);
+    if (!db || !host || isTwitchHost(host) || !db.procedural) return [];
+    var ctx = context(db, host);
+    if (ctx.elemHide) return [];
+    var out = [];
+    ctx.cands.forEach(function (c) {
+      var a = own(db.procedural, c);
+      if (Array.isArray(a)) a.forEach(function (s) { if (typeof s === 'string' && !ctx.except.has(s) && out.indexOf(s) === -1) out.push(s); });
+    });
+    return out;
+  }
+
   function cleanSites(list) {
     if (!Array.isArray(list)) return [];
     var out = [];
@@ -110,7 +124,7 @@
 
   var api = {
     MAX_TOKEN: MAX_TOKEN, normalizeHost: normalizeHost, isTwitchHost: isTwitchHost, hostCandidates: hostCandidates,
-    cssForHost: cssForHost, cssForTokens: cssForTokens, cleanSites: cleanSites, TOKEN_RE: TOKEN_RE
+    cssForHost: cssForHost, cssForTokens: cssForTokens, proceduralForHost: proceduralForHost, cleanSites: cleanSites, TOKEN_RE: TOKEN_RE
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.TSBWeb = api;

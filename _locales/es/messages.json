@@ -166,6 +166,12 @@
   "list_ads_desc": {
     "message": "EasyList y EasyList Spanish."
   },
+  "list_ublock": {
+    "message": "Filtros de uBlock"
+  },
+  "list_ublock_desc": {
+    "message": "Las listas propias del equipo de uBlock Origin: anuncios, rastreadores, malware, avisos de «desactiva tu bloqueador» y arreglos para webs que se rompen. Incluye los scripts (scriptlets) que desactivan el código de anuncios y de detección del bloqueador."
+  },
   "list_privacy": {
     "message": "Rastreadores"
   },
@@ -449,5 +455,8 @@
   },
   "optSiteRuleRemoved": {
     "message": "Ajustes de esa web quitados"
+  },
+  "optNoRoom": {
+    "message": "El navegador no tiene sitio para las reglas de esta lista. Apaga otra lista y vuelve a intentarlo."
   }
 }
