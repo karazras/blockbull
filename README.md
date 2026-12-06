@@ -9,6 +9,7 @@ Bloqueador de anuncios para Brave y Chrome, al estilo de uBlock Origin Lite:
   - Servidores de anuncios y rastreo (lista de Peter Lowe)
   - Webs peligrosas (URLhaus)
   - Avisos de cookies y Molestias (listas de Fanboy), que vienen apagadas
+  - Listas regionales para webs de otros países: alemán, francés, italiano, portugués (Portugal y Brasil), neerlandés y polaco. Al instalar se activa la del idioma del navegador.
 - **Ocultar un elemento.** Desde el panel pulsas cualquier cosa de una web (un banner, un aviso) y queda oculta para siempre en esa web.
 - **Mis filtros.** Puedes escribir tus propias reglas con la misma forma que uBlock Origin o Adblock Plus. Por ejemplo, `||dominio.com^` bloquea un dominio y `web.com##.banner` oculta algo en una web.
 - **Webs desactivadas.** Apagas el bloqueo en una web desde el panel, y la lista se puede editar en ajustes.
@@ -99,3 +100,4 @@ GPL-3.0 (ver `LICENSE`). Las listas de filtros son de sus autores; licencias y c
 - Easylist Cookie List y Fanboy's Annoyance List: The EasyList authors / Fanboy, CC BY 3.0.
 - Lista de Peter Lowe (https://pgl.yoyo.org/adservers/), que su autor permite combinar y volver a publicar.
 - Malicious URL Blocklist (https://gitlab.com/malware-filter/urlhaus-filter), con datos de URLhaus (abuse.ch), CC0 / MIT.
+- EasyList Germany, Italy, Portuguese, Dutch y Polish: The EasyList authors, GPLv3 / CC BY-SA 3.0. Liste FR: sus autores (https://forums.lanik.us/), CC BY-SA 3.0.
