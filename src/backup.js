@@ -33,13 +33,18 @@
     var obj;
     try { obj = JSON.parse(text); } catch (e) { return null; }
     if (!obj || typeof obj !== 'object' || obj.app !== APP || obj.format !== FORMAT) return null;
+    // a file can't switch blocking off for a whole ending such as "com": every site needs a dot
+    var rules = R.cleanSiteRules(obj.siteRules);
+    Object.keys(rules).forEach(function (h) { if (!hasDot(h)) delete rules[h]; });
     return {
       settings: S.clean(obj.settings),
       userFilters: S.cleanUserFilters(obj.userFilters),
-      sitesOff: W.cleanSites(obj.sitesOff),
-      siteRules: R.cleanSiteRules(obj.siteRules)
+      sitesOff: W.cleanSites(obj.sitesOff).filter(hasDot),
+      siteRules: rules
     };
   }
+
+  function hasDot(h) { return h.indexOf('.') > 0; }
 
   var api = { MAX_BYTES: MAX_BYTES, makeBackup: makeBackup, parseBackup: parseBackup };
   if (node) module.exports = api;

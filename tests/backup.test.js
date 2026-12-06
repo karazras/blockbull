@@ -51,3 +51,9 @@ test('backup: every field is cleaned on import', () => {
   assert.equal(back.siteRules['a.com'].fonts, false);
   assert.deepEqual(back.siteRules['a.com'].block, ['x.com']);
 });
+
+test('a backup cannot switch off a whole ending such as "com"', () => {
+  const back = B.parseBackup(JSON.stringify({ app: 'BlockBull', format: 1, sitesOff: ['com', 'news.example'], siteRules: { com: { popups: true }, 'a.example': { popups: true } } }));
+  assert.deepEqual(back.sitesOff, ['news.example']);
+  assert.deepEqual(Object.keys(back.siteRules), ['a.example']);
+});
