@@ -21,6 +21,9 @@
   var MAX_SEEN = 20000;      // stop collecting on endless pages
   var BATCH = 2000;
   var seen = new Set();
+  var classDone = new Set(); // class names already checked (pages repeat the same ones a lot)
+  var done = new WeakSet();  // elements already read: each one is read once, not again for every
+                             // element added around it while the page loads
   var pending = [];
   var queue = [];
   var timer = 0;
@@ -41,14 +44,25 @@
     var id = el.id;
     if (typeof id === 'string' && id && id.length <= MAX_NAME && NAME_RE.test(id)) add('#' + id);
     var cl = el.classList;
-    if (cl) for (var i = 0; i < cl.length; i++) if (cl[i].length <= MAX_NAME && NAME_RE.test(cl[i])) add('.' + cl[i]);
+    if (cl) for (var i = 0; i < cl.length; i++) {
+      var c = cl[i];
+      if (classDone.has(c)) continue;
+      if (classDone.size < MAX_SEEN) classDone.add(c);
+      if (c.length <= MAX_NAME && NAME_RE.test(c)) add('.' + c);
+    }
   }
 
   function scan(node) {
-    if (!node || node.nodeType !== 1) return;
+    if (!node || node.nodeType !== 1 || done.has(node) || !node.isConnected) return;
+    done.add(node);
     scanElement(node);
     var list = node.querySelectorAll('[id],[class]');
-    for (var i = 0; i < list.length; i++) scanElement(list[i]);
+    for (var i = 0; i < list.length; i++) {
+      var el = list[i];
+      if (done.has(el)) continue;
+      done.add(el);
+      scanElement(el);
+    }
   }
 
   function tick() {
@@ -60,7 +74,7 @@
   }
 
   function later(node) {
-    if (off || seen.size >= MAX_SEEN) return;
+    if (off || seen.size >= MAX_SEEN || done.has(node)) return;
     queue.push(node);
     if (!timer) timer = setTimeout(tick, 120);
   }
@@ -74,9 +88,8 @@
         for (var j = 0; j < added.length; j++) if (added[j].nodeType === 1) later(added[j]);
       }
     }).observe(document.documentElement, { childList: true, subtree: true });
-    if (document.readyState === 'loading') {
-      document.addEventListener('DOMContentLoaded', function () { later(document.documentElement); }, { once: true });
-    }
+    // No second full pass at DOMContentLoaded: the observer already reports every element the
+    // page adds after this first pass.
   }
 
   // "No JavaScript on this site": the browser still thinks scripts are on, so it shows <noscript>

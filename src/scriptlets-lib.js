@@ -526,6 +526,8 @@ function bbScriptletLib() {
   // trusted-prevent-dom-bypass (Node.prototype.appendChild, fetch): a frame the page adds gets this
   // page's (filtered) fetch, so the page can't take an untouched one from a fresh frame.
   var BYPASS_METHODS = /^(Node\.prototype\.(appendChild|insertBefore|replaceChild)|Element\.prototype\.(append|prepend|after|before|replaceWith|insertAdjacentElement))$/;
+  // Several calls on the same method (fetch, Request...) share one wrapper: one look per added element.
+  var bypassProps = {};
   function preventDomBypass(methodPath, prop) {
     methodPath = String(methodPath || '');
     prop = String(prop || '');
@@ -534,16 +536,26 @@ function bbScriptletLib() {
     var owner = win[parts[0]] && win[parts[0]].prototype;
     var name = parts[2];
     if (!owner || typeof owner[name] !== 'function') return;
+    var props = bypassProps[methodPath];
+    if (props) { if (props.indexOf(prop) === -1) props.push(prop); return; }
+    props = bypassProps[methodPath] = [prop];
+    function fixFrame(f) {
+      try {
+        var cw = f.contentWindow;
+        if (!cw || cw === win) return;
+        for (var k = 0; k < props.length; k++) {
+          if (win[props[k]] !== undefined) ObjectDefine(cw, props[k], { value: win[props[k]], configurable: true, writable: true });
+        }
+      } catch (e) { /* another site's frame: nothing to do */ }
+    }
     function fix(node) {
       if (!node || node.nodeType !== 1) return;
-      var frames = node.nodeName === 'IFRAME' ? [node] : [];
-      if (node.querySelectorAll) { var l = node.querySelectorAll('iframe'); for (var i = 0; i < l.length; i++) frames.push(l[i]); }
-      frames.forEach(function (f) {
-        try {
-          var cw = f.contentWindow;
-          if (cw && cw !== win && win[prop] !== undefined) ObjectDefine(cw, prop, { value: win[prop], configurable: true, writable: true });
-        } catch (e) { /* another site's frame: nothing to do */ }
-      });
+      if (node.nodeName === 'IFRAME') fixFrame(node);
+      // most added elements have no children: no search at all for them
+      if (node.firstElementChild && node.getElementsByTagName) {
+        var l = node.getElementsByTagName('iframe');
+        for (var i = 0; i < l.length; i++) fixFrame(l[i]);
+      }
     }
     owner[name] = new Proxy(owner[name], {
       apply: function (target, self, args) {
@@ -557,16 +569,23 @@ function bbScriptletLib() {
   function textNodes(nodeName, change) {
     var name = String(nodeName || '').toLowerCase();
     if (!name) return;
+    var isText = name === '#text';
     function handle(node) {
-      if ((node.nodeName || '').toLowerCase() !== name) return;
+      if (isText ? node.nodeType !== 3 : (node.nodeType !== 1 || node.localName !== name)) return;
       change(node);
     }
     function scan(root) {
       if (!root) return;
       handle(root);
-      if (root.nodeType !== 1) return;
-      var walker = doc.createTreeWalker(root, name === '#text' ? NodeFilter.SHOW_TEXT : NodeFilter.SHOW_ELEMENT);
-      for (var n = walker.nextNode(); n; n = walker.nextNode()) handle(n);
+      if (root.nodeType !== 1 || !(isText ? root.firstChild : root.firstElementChild)) return;
+      if (isText) {
+        var walker = doc.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+        for (var n = walker.nextNode(); n; n = walker.nextNode()) handle(n);
+        return;
+      }
+      // the browser finds the elements of that name itself, instead of a visit to every element here
+      var list = root.getElementsByTagName(name);
+      for (var i = 0; i < list.length; i++) handle(list[i]);
     }
     var start = function () {
       scan(doc.documentElement);

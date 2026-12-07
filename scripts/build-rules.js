@@ -119,6 +119,8 @@ async function preprocess(text, list, offline, depth) {
 }
 
 // One page script per group of sites: the scriptlet library + the calls for those sites.
+// A site loads its whole group's file in every frame, so groups are kept small (~30 KB of data), and
+// the data is written as a JSON string: JSON.parse reads it faster than the same object in JavaScript.
 function siteOf(host) {
   const l = host.split('.');
   const sld = /^(co|com|net|org|gov|gob|edu|ac|or|ne|go|mil)$/.test(l[l.length - 2] || '') && (l[l.length - 1] || '').length === 2;
@@ -129,7 +131,7 @@ function hash(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^=
 function writeScriptlets(name, data) {
   const hosts = [...new Set([...Object.keys(data.specific), ...Object.keys(data.except)])];
   if (!data.calls.length) return null;
-  const shards = Math.max(1, Math.ceil(JSON.stringify(data).length / 120000));
+  const shards = Math.max(1, Math.ceil(JSON.stringify(data).length / 30000));
   const groups = Array.from({ length: shards }, () => ({ specific: {}, except: {} }));
   for (const h of hosts) {
     const g = groups[hash(siteOf(h)) % shards];
@@ -151,7 +153,7 @@ function writeScriptlets(name, data) {
       ' * Library: src/scriptlets-lib.js. Do not edit by hand. */',
       '(function () {',
       "  'use strict';",
-      '  var DATA = ' + JSON.stringify(shard) + ';',
+      '  var DATA = JSON.parse(' + JSON.stringify(JSON.stringify(shard)) + ');',
       '  var has = Object.prototype.hasOwnProperty;',
       '  var host = location.hostname;',
       '  if (!host) return;',
