@@ -26,7 +26,12 @@ Bloqueador de anuncios para Brave y Chrome, al estilo de uBlock Origin Lite:
 - **Funciona también en webs difíciles, como Twitch.** Twitch mete los anuncios dentro del vídeo, así que ahí BlockBull usa un filtro especial:
   - Cuando empieza un anuncio, cambia a otra versión del mismo directo sin anuncios y con el mismo formato de vídeo.
   - Si no hay ninguna, deja ver el anuncio de Twitch y luego sigue el directo. En ajustes puedes elegir que lo tape y lo silencie hasta que acabe la pausa.
-  - Además puede reclamar tus drops solo.
+  - Además puede reclamar tus drops solo, y en el panel se ve el progreso de cada campaña.
+  - En el panel, «Últimos anuncios» cuenta qué hizo BlockBull en cada pausa de anuncios.
+  - Sigue a buena calidad aunque la pestaña de Twitch esté en segundo plano.
+  - Pulsa solo «Empezar a ver» en los avisos de contenido. Aceptar el aviso de mayores de 18 también se puede, pero viene apagado.
+  - Funciona también en el reproductor de Twitch metido dentro de otras webs.
+- **Registro de esta pestaña** (en el panel, como el registro de uBlock): qué direcciones se han bloqueado, dejado pasar o limpiado en la pestaña. El navegador solo lo permite con la extensión instalada en modo desarrollador. Se guarda en memoria y se borra al cerrar la pestaña.
 
 Todo funciona en tu navegador: sin servidores propios, sin recoger datos y sin tocar tu contraseña ni tu sesión.
 No tiene relación con Twitch ni con los autores de las listas.
@@ -93,6 +98,8 @@ Para volver a generar el icono y las imágenes de la tienda desde `assets/`:
 | `src/main-world.js` | Twitch: mete el filtro en el reproductor y, si lo eliges en ajustes, tapa los anuncios que no se pueden quitar |
 | `src/bridge.js` | Twitch: pasa los ajustes a la página y los contadores a la extensión |
 | `src/drops.js` | Twitch: pulsa "Reclamar" en el inventario de drops |
+| `src/twitch-page.js` | Twitch: pulsa «Empezar a ver» (y, si lo eliges, el aviso de mayores de 18) |
+| `src/twitch-tools.js` | Historial de anuncios, progreso de drops (leído de la respuesta del inventario) y entradas del registro de peticiones |
 | `scripts/build-rules.js` | Descarga las listas y genera `rules/` |
 | `rules/` | Reglas generadas (no editar a mano) y `base.json`, que deja Twitch fuera de las listas |
 | `popup/` | Panel de la extensión |
@@ -104,9 +111,10 @@ Para volver a generar el icono y las imágenes de la tienda desde `assets/`:
 
 - Twitch cambia su sistema de anuncios a menudo. Durante un anuncio puede salir un rato la pantalla de carga en vez del anuncio.
 - Reclamar drops funciona con Twitch en inglés, español, francés, alemán, portugués, italiano, polaco y ruso (textos del botón en `src/drops.js`).
-- Solo funciona en www.twitch.tv, no en reproductores de Twitch incrustados en otras webs.
+- En el reproductor de Twitch dentro de otras webs se quitan los anuncios, pero el navegador aísla ese reproductor: ahí no funcionan el contador, «Últimos anuncios», tapar el anuncio ni el cambio de calidad, y no se reclaman drops.
+- Twitch ya vuelve solo al directo si el vídeo se queda atrás, y no deja cambiar la velocidad, así que BlockBull no lo hace.
 - Los scripts de la propia web de Twitch podrían falsear los contadores o apagar el bloqueo en esa pestaña. No tienen acceso a tu cuenta ni a la extensión.
-- Faltan algunas cosas de uBlock Origin: las listas no se actualizan solas (solo con cada versión), no hay registro de peticiones bloqueadas y algunos scripts raros de las listas no están (se saltan). En YouTube y webs con anti-bloqueo puede no quitarlo todo.
+- Faltan algunas cosas de uBlock Origin: las listas no se actualizan solas (solo con cada versión), el registro de peticiones solo funciona en modo desarrollador y algunos scripts raros de las listas no están (se saltan). En YouTube y webs con anti-bloqueo puede no quitarlo todo.
 - Con todas las listas activadas hay unas 34.000 reglas; el navegador garantiza 30.000 a cada extensión. Si no caben, la página de ajustes avisa y no activa la lista.
 - Mis filtros admite hasta 5.000 reglas de bloqueo (es lo que el navegador garantiza a cada extensión).
 - Las listas de otras fuentes no pueden usar scripts de página (`##+js()`): las extensiones no pueden ejecutar código descargado. Entre todas caben 15.000 reglas del navegador; si una no cabe entera, la página de ajustes lo avisa.
