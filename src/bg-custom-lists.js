@@ -88,13 +88,21 @@ async function customAddOrUpdate(rawUrl) {
   var lists = await getCustomLists();
   var entry = lists.find(function (l) { return l.url === url; });
   if (!entry && lists.length >= BBCustomLists.MAX_LISTS) return { ok: false, error: 'too-many' };
-  var text;
+  var text, failed = null;
   try {
     text = await downloadList(url);
   } catch (e) {
-    if (entry) { entry.error = e.code; await chrome.storage.local.set({ customLists: lists }); }
-    return { ok: false, error: e.code };
+    failed = e.code;
   }
+  // The download can take a while and the rule sync may have saved the lists meanwhile: start again
+  // from what is saved now, so that change isn't lost.
+  lists = await getCustomLists();
+  entry = lists.find(function (l) { return l.url === url; });
+  if (failed) {
+    if (entry) { entry.error = failed; await chrome.storage.local.set({ customLists: lists }); }
+    return { ok: false, error: failed };
+  }
+  if (!entry && lists.length >= BBCustomLists.MAX_LISTS) return { ok: false, error: 'too-many' };
   var compiled;
   try {
     compiled = compileList(text);
@@ -178,7 +186,7 @@ async function syncCustomRules() {
   if (old.length) await chrome.declarativeNetRequest.updateDynamicRules({ removeRuleIds: old });
   if (!s.web) return;
   var id = CUSTOM_RULE_BASE;
-  var changed = false;
+  var result = {}; // url -> number of rules added
   for (var i = 0; i < lists.length; i++) {
     var d = data[lists[i].url];
     if (!d || !Array.isArray(d.network)) continue;
@@ -186,11 +194,18 @@ async function syncCustomRules() {
     var take = d.network.slice(0, room).map(function (r) {
       return { id: id++, priority: r.priority, action: r.action, condition: r.condition };
     });
-    var added = await addRulesSafely(take);
-    var error = added < d.network.length ? 'no-room' : (lists[i].error === 'no-room' ? '' : lists[i].error);
-    if (lists[i].rules !== added || lists[i].error !== error) { lists[i].rules = added; lists[i].error = error; changed = true; }
+    result[lists[i].url] = { added: await addRulesSafely(take), total: d.network.length };
   }
-  if (changed) await chrome.storage.local.set({ customLists: lists });
+  // Lists can be added or removed while the rules were being added: save over what is stored now.
+  var now = await getCustomLists();
+  var changed = false;
+  now.forEach(function (l) {
+    var x = result[l.url];
+    if (!x) return;
+    var error = x.added < x.total ? 'no-room' : (l.error === 'no-room' ? '' : l.error);
+    if (l.rules !== x.added || l.error !== error) { l.rules = x.added; l.error = error; changed = true; }
+  });
+  if (changed) await chrome.storage.local.set({ customLists: now });
 }
 
 // Hiding filters of the lists that are added (for getCosmeticDb).
