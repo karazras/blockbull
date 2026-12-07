@@ -46,11 +46,21 @@ test('every list id has a ruleset in the manifest and in rules/lists.json', () =
   }
 });
 
-test('every text used by the extension exists in both languages', () => {
+test('every text used by the extension exists in every language', () => {
   const root = path.join(__dirname, '..');
   const en = JSON.parse(fs.readFileSync(path.join(root, '_locales', 'en', 'messages.json'), 'utf8'));
-  const es = JSON.parse(fs.readFileSync(path.join(root, '_locales', 'es', 'messages.json'), 'utf8'));
-  assert.deepEqual(Object.keys(en).sort(), Object.keys(es).sort());
+  const langs = fs.readdirSync(path.join(root, '_locales'));
+  assert.deepEqual(langs.sort(), ['de', 'en', 'es', 'fr', 'it', 'pt_BR']);
+  for (const lang of langs) {
+    const m = JSON.parse(fs.readFileSync(path.join(root, '_locales', lang, 'messages.json'), 'utf8'));
+    assert.deepEqual(Object.keys(m).sort(), Object.keys(en).sort(), lang);
+    for (const k of Object.keys(en)) {
+      assert.ok(typeof m[k].message === 'string' && m[k].message.trim(), lang + ' ' + k);
+      assert.deepEqual(m[k].placeholders, en[k].placeholders, lang + ' placeholders ' + k);
+      for (const ph of m[k].message.match(/\$[A-Z]+\$/g) || []) assert.ok(en[k].message.includes(ph), lang + ' ' + k + ' ' + ph);
+    }
+    assert.ok(m.extDesc.message.length <= 132, lang + ' extDesc too long for the store');
+  }
   const files = ['popup/popup.html', 'popup/popup.js', 'options/options.html', 'options/options.js', 'src/picker.js', 'src/bridge.js', 'blocked/blocked.html', 'blocked/blocked.js', 'src/background.js'];
   const keys = new Set();
   for (const f of files) {

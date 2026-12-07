@@ -97,7 +97,7 @@ Para volver a generar el icono y las imágenes de la tienda desde `assets/`:
 | `rules/` | Reglas generadas (no editar a mano) y `base.json`, que deja Twitch fuera de las listas |
 | `popup/` | Panel de la extensión |
 | `options/` | Página de ajustes: listas (también las de otras fuentes), Mis filtros, webs desactivadas, ajustes por web, modo avanzado, atajos, copia de seguridad, sincronización, Twitch y créditos |
-| `_locales/` | Textos en inglés y español |
+| `_locales/` | Textos en inglés, español, francés, alemán, italiano y portugués de Brasil |
 | `assets/` | Logo (SVG) y plantillas de las imágenes de la tienda |
 
 ## Límites

@@ -1,0 +1,621 @@
+{
+  "extName": {
+    "message": "BlockBull"
+  },
+  "extDesc": {
+    "message": "Blocca pubblicità, tracker, avvisi sui cookie e fastidi su ogni sito. Nascondi ciò che vuoi con un clic. Tutto in locale."
+  },
+  "popupAds": {
+    "message": "Pubblicità Twitch"
+  },
+  "popupDrops": {
+    "message": "Drop automatici"
+  },
+  "popupInterval": {
+    "message": "Ogni"
+  },
+  "minutes": {
+    "message": "min"
+  },
+  "btnCheck": {
+    "message": "Riscatta ora"
+  },
+  "btnReset": {
+    "message": "Azzera"
+  },
+  "msgChecking": {
+    "message": "Controllo…"
+  },
+  "msgOpened": {
+    "message": "Apro in background il tuo inventario dei drop…"
+  },
+  "msgInventoryOpen": {
+    "message": "Il tuo inventario è già aperto: i drop si riscattano lì."
+  },
+  "msgBusy": {
+    "message": "Sto già controllando, aspetta qualche secondo."
+  },
+  "msgOff": {
+    "message": "Attiva prima «Drop automatici»."
+  },
+  "msgError": {
+    "message": "Impossibile controllare ora."
+  },
+  "msgReset": {
+    "message": "Contatori azzerati."
+  },
+  "msgAdsOn": {
+    "message": "Pubblicità bloccata."
+  },
+  "msgAdsOff": {
+    "message": "Blocco disattivato. Ricarica Twitch se una pubblicità era già in corso."
+  },
+  "popupWeb": {
+    "message": "Tutti i siti"
+  },
+  "popupSiteTwitch": {
+    "message": "Twitch usa un filtro suo"
+  },
+  "msgSiteOn": {
+    "message": "Attivato per questo sito. Ricarico…"
+  },
+  "msgSiteOff": {
+    "message": "Disattivato per questo sito. Ricarico…"
+  },
+  "msgWebOn": {
+    "message": "Il blocco su tutti i siti è attivo."
+  },
+  "msgWebOff": {
+    "message": "Il blocco su tutti i siti è disattivato. Ricarica le pagine aperte."
+  },
+  "ringBlocked": {
+    "message": "bloccati qui"
+  },
+  "ringTwitch": {
+    "message": "pubblicità saltate"
+  },
+  "popupNoSite": {
+    "message": "Questa pagina non si può filtrare"
+  },
+  "popupSiteOn": {
+    "message": "Protetto su questo sito"
+  },
+  "popupSiteOff": {
+    "message": "Disattivato su questo sito"
+  },
+  "popupWebPaused": {
+    "message": "Blocco web disattivato"
+  },
+  "statSkipped": {
+    "message": "saltate"
+  },
+  "statClaimed": {
+    "message": "riscattati"
+  },
+  "coverTitle": {
+    "message": "Pubblicità Twitch coperta",
+    "description": "Shown over the Twitch player while an ad is hidden"
+  },
+  "coverText": {
+    "message": "BlockBull la nasconde e la silenzia. Lo streaming riprende da solo.",
+    "description": "Second line of the cover shown over the Twitch player"
+  },
+  "btnSettings": {
+    "message": "Impostazioni"
+  },
+  "btnPick": {
+    "message": "Nascondi un elemento"
+  },
+  "popupTwitchGroup": {
+    "message": "Twitch"
+  },
+  "popupListOne": {
+    "message": "lista di filtri attiva"
+  },
+  "popupListMany": {
+    "message": "liste di filtri attive"
+  },
+  "footerCredits": {
+    "message": "Liste di filtri dei loro autori · crediti nelle Impostazioni"
+  },
+  "msgPickFailed": {
+    "message": "Il selettore non funziona su questa pagina."
+  },
+  "pickerHint": {
+    "message": "Clicca ciò che vuoi nascondere. Esc per annullare."
+  },
+  "pickerConfirm": {
+    "message": "D’ora in poi verrà nascosto su questo sito:"
+  },
+  "pickerHide": {
+    "message": "Nascondi su questo sito"
+  },
+  "pickerCancel": {
+    "message": "Annulla"
+  },
+  "pickerSaved": {
+    "message": "Nascosto. Puoi annullare in Impostazioni › I miei filtri."
+  },
+  "pickerFailed": {
+    "message": "Impossibile salvarlo."
+  },
+  "optNavLists": {
+    "message": "Liste di filtri"
+  },
+  "optNavFilters": {
+    "message": "I miei filtri"
+  },
+  "optNavSites": {
+    "message": "Siti disattivati"
+  },
+  "optNavTwitch": {
+    "message": "Twitch"
+  },
+  "optNavAbout": {
+    "message": "Info"
+  },
+  "optWebHint": {
+    "message": "Interruttore generale per tutte le liste e per i tuoi filtri."
+  },
+  "optReloadNote": {
+    "message": "Le modifiche si applicano quando ricarichi una pagina."
+  },
+  "list_ads": {
+    "message": "Pubblicità"
+  },
+  "list_ads_desc": {
+    "message": "EasyList ed EasyList Spanish."
+  },
+  "list_ublock": {
+    "message": "Filtri uBlock"
+  },
+  "list_ublock_desc": {
+    "message": "Le liste del team di uBlock Origin: pubblicità, tracker, malware, muri anti-adblock e correzioni per i siti che si rompono. Include gli script di pagina (scriptlet) che disattivano il codice di pubblicità e anti-adblock."
+  },
+  "list_privacy": {
+    "message": "Tracker"
+  },
+  "list_privacy_desc": {
+    "message": "EasyPrivacy: script di analisi e tracciamento."
+  },
+  "list_peterlowe": {
+    "message": "Server di pubblicità e tracciamento"
+  },
+  "list_peterlowe_desc": {
+    "message": "La lista di Peter Lowe."
+  },
+  "list_malware": {
+    "message": "Siti pericolosi"
+  },
+  "list_malware_desc": {
+    "message": "Indirizzi noti di malware e truffe (URLhaus)."
+  },
+  "list_urlclean": {
+    "message": "Link puliti"
+  },
+  "list_urlclean_desc": {
+    "message": "Toglie dagli indirizzi web i tag di tracciamento come utm_source o fbclid prima che la pagina si carichi."
+  },
+  "list_cookies": {
+    "message": "Avvisi sui cookie"
+  },
+  "list_cookies_desc": {
+    "message": "Nasconde i banner dei cookie. Alcuni siti potrebbero funzionare peggio."
+  },
+  "list_annoyances": {
+    "message": "Fastidi"
+  },
+  "list_annoyances_desc": {
+    "message": "Pop-up di newsletter, bolle di chat, pulsanti social e richieste di «consenti notifiche»."
+  },
+  "optRules": {
+    "message": "filtri di blocco"
+  },
+  "optSelectors": {
+    "message": "elementi da nascondere"
+  },
+  "optSaved": {
+    "message": "Salvato. Ricarica le pagine per applicare."
+  },
+  "optFiltersLead": {
+    "message": "Una regola per riga, scritta come in uBlock Origin o Adblock Plus. Ciò che nascondi con «Nascondi un elemento» compare anche qui, così puoi annullarlo."
+  },
+  "optUndo": {
+    "message": "Annulla modifiche"
+  },
+  "optSave": {
+    "message": "Salva"
+  },
+  "optHelpTitle": {
+    "message": "Come scrivere le regole"
+  },
+  "optHelpBlock": {
+    "message": "Blocca tutto ciò che viene da quel dominio."
+  },
+  "optHelpHide": {
+    "message": "Nasconde su quel sito gli elementi con classe «banner»."
+  },
+  "optHelpHideAll": {
+    "message": "Nasconde quegli elementi su ogni sito."
+  },
+  "optHelpAllow": {
+    "message": "Lascia passare quel dominio anche se una lista lo blocca."
+  },
+  "optHelpComment": {
+    "message": "Un commento: ignorato."
+  },
+  "optFiltersNetwork": {
+    "message": "blocco"
+  },
+  "optFiltersCosmetic": {
+    "message": "nascondimento"
+  },
+  "optFiltersBad": {
+    "message": "non compresi (ignorati)"
+  },
+  "optFiltersTooMany": {
+    "message": "si usano solo le prime 5.000 regole di blocco"
+  },
+  "optFiltersSaved": {
+    "message": "Filtri salvati. Ricarica le pagine per applicare."
+  },
+  "optSitesLead": {
+    "message": "BlockBull non blocca nulla su questi siti. Puoi disattivare un sito anche dal pannello."
+  },
+  "optSitePlaceholder": {
+    "message": "example.com"
+  },
+  "optAdd": {
+    "message": "Aggiungi"
+  },
+  "optRemove": {
+    "message": "Rimuovi"
+  },
+  "optSitesEmpty": {
+    "message": "Nessun sito disattivato."
+  },
+  "optSiteAdded": {
+    "message": "Sito aggiunto."
+  },
+  "optSiteRemoved": {
+    "message": "Sito rimosso."
+  },
+  "optSiteInvalid": {
+    "message": "Non sembra un indirizzo web."
+  },
+  "optTwitchLead": {
+    "message": "Un esempio di sito difficile: Twitch mette la pubblicità dentro il video, quindi BlockBull usa lì un filtro speciale. Può anche riscattare i tuoi drop."
+  },
+  "optResetStats": {
+    "message": "Azzera i contatori"
+  },
+  "optPrivacy": {
+    "message": "BlockBull funziona dentro il tuo browser. Niente account, niente analisi, niente server nostri: le liste di filtri sono incluse nell’estensione e le tue impostazioni restano su questo dispositivo."
+  },
+  "optCredits": {
+    "message": "Crediti delle liste di filtri"
+  },
+  "optIndependent": {
+    "message": "BlockBull è un progetto indipendente, non affiliato a Twitch né agli autori delle liste. Open source con licenza GPL-3.0."
+  },
+  "optRegional": {
+    "message": "Liste regionali"
+  },
+  "optRegionalLead": {
+    "message": "Liste extra per i siti locali di ogni paese. Quella della lingua del tuo browser si attiva quando installi BlockBull. I siti in spagnolo sono già coperti da «Pubblicità»."
+  },
+  "list_germany": {
+    "message": "Tedesco"
+  },
+  "list_germany_desc": {
+    "message": "EasyList Germany: siti in tedesco (Germania, Austria, Svizzera)."
+  },
+  "list_france": {
+    "message": "Francese"
+  },
+  "list_france_desc": {
+    "message": "Liste FR: siti in francese (Francia, Belgio, Canada…)."
+  },
+  "list_italy": {
+    "message": "Italiano"
+  },
+  "list_italy_desc": {
+    "message": "EasyList Italy: siti in italiano."
+  },
+  "list_portuguese": {
+    "message": "Portoghese"
+  },
+  "list_portuguese_desc": {
+    "message": "EasyList Portuguese: siti di Portogallo e Brasile."
+  },
+  "list_dutch": {
+    "message": "Olandese"
+  },
+  "list_dutch_desc": {
+    "message": "EasyList Dutch: siti di Paesi Bassi e Belgio."
+  },
+  "list_polish": {
+    "message": "Polacco"
+  },
+  "list_polish_desc": {
+    "message": "EasyList Polish: siti in polacco."
+  },
+  "ctxHide": {
+    "message": "Nascondi questo elemento…"
+  },
+  "ctxZap": {
+    "message": "Rimuovi questo elemento (fino al ricaricamento)"
+  },
+  "btnZap": {
+    "message": "Rimuovi per ora"
+  },
+  "btnZapTitle": {
+    "message": "Clicca gli elementi della pagina per rimuoverli fino al ricaricamento. Non viene salvato nulla."
+  },
+  "zapperHint": {
+    "message": "Clicca qualsiasi cosa per rimuoverla fino al ricaricamento della pagina. Esc per finire."
+  },
+  "zapperDone": {
+    "message": "Fatto"
+  },
+  "optNavBackup": {
+    "message": "Backup"
+  },
+  "optBackupLead": {
+    "message": "Salva le tue impostazioni, i miei filtri e i siti in un file, oppure caricali da uno (per esempio su un altro computer). I contatori non sono inclusi."
+  },
+  "optExport": {
+    "message": "Esporta su file"
+  },
+  "optImport": {
+    "message": "Importa da file"
+  },
+  "optExported": {
+    "message": "Backup salvato nei download"
+  },
+  "optImported": {
+    "message": "Backup caricato"
+  },
+  "optImportBad": {
+    "message": "Quel file non è un backup di BlockBull"
+  },
+  "optImportConfirm": {
+    "message": "Questo sostituisce le tue impostazioni, i tuoi filtri e i tuoi siti attuali con quelli del file. Continuare?"
+  },
+  "blockedTitle": {
+    "message": "Sito pericoloso bloccato"
+  },
+  "blockedLead": {
+    "message": "BlockBull ha impedito l’apertura di $HOST$ perché è nella lista dei siti che diffondono malware.",
+    "placeholders": {
+      "host": {
+        "content": "$1"
+      }
+    }
+  },
+  "blockedNote": {
+    "message": "Lista: Malicious URL Blocklist (URLhaus di abuse.ch). Se ti fidi di questo sito puoi entrare comunque; resta consentito finché non chiudi il browser."
+  },
+  "blockedBack": {
+    "message": "Torna indietro"
+  },
+  "blockedProceed": {
+    "message": "Entra comunque"
+  },
+  "sitePanel": {
+    "message": "Impostazioni per questo sito"
+  },
+  "siteSw_popups": {
+    "message": "Blocca i pop-up"
+  },
+  "siteSw_fonts": {
+    "message": "Blocca i font web"
+  },
+  "siteSw_media": {
+    "message": "Blocca video e audio"
+  },
+  "siteSw_scripts3p": {
+    "message": "Blocca gli script di altri siti"
+  },
+  "siteSw_frames3p": {
+    "message": "Blocca i frame di altri siti"
+  },
+  "siteSw_nojs": {
+    "message": "Niente JavaScript su questo sito"
+  },
+  "siteSw_nocosmetic": {
+    "message": "Non nascondere elementi su questo sito"
+  },
+  "cmdPick": {
+    "message": "Nascondi un elemento in questa pagina"
+  },
+  "cmdZap": {
+    "message": "Rimuovi un elemento per ora"
+  },
+  "cmdToggle": {
+    "message": "Attiva o disattiva BlockBull su questo sito"
+  },
+  "optShortcuts": {
+    "message": "Scorciatoie da tastiera"
+  },
+  "optShortcutsLead": {
+    "message": "Per cambiarle, apri brave://extensions/shortcuts nella barra degli indirizzi."
+  },
+  "optShortcutNone": {
+    "message": "non impostata"
+  },
+  "optAdvanced": {
+    "message": "Modalità avanzata"
+  },
+  "optAdvancedHint": {
+    "message": "«Impostazioni per questo sito» mostra una tabella come quella di uBlock Origin: blocca o consenti ogni tipo di richiesta (immagini, script, frame…) e ogni altro sito, solo su quel sito o su tutti."
+  },
+  "optEverywhere": {
+    "message": "Tutti i siti (modalità avanzata)"
+  },
+  "gridAll": {
+    "message": "Tutti"
+  },
+  "gridAllTitle": {
+    "message": "Su ogni sito"
+  },
+  "gridHere": {
+    "message": "Qui"
+  },
+  "gridHereTitle": {
+    "message": "Solo su questo sito"
+  },
+  "gridHint": {
+    "message": "Tocca una casella: grigio = nessuna regola, rosso = blocca, verde = consenti. La riga di un sito vince su quella di un tipo, e «Qui» vince su «Tutti»."
+  },
+  "gridNone": {
+    "message": "Nessuna regola"
+  },
+  "gridRow_3p": {
+    "message": "Tutto da altri siti"
+  },
+  "gridRow_image": {
+    "message": "Immagini"
+  },
+  "gridRow_1pscript": {
+    "message": "Script del sito stesso"
+  },
+  "gridRow_3pscript": {
+    "message": "Script di altri siti"
+  },
+  "gridRow_3pframe": {
+    "message": "Frame di altri siti"
+  },
+  "optCustom": {
+    "message": "Liste da altre fonti"
+  },
+  "optCustomLead": {
+    "message": "Incolla l’indirizzo (https://…) di una qualsiasi lista di filtri, come in uBlock Origin. Viene scaricata solo quando la aggiungi o premi «Aggiorna». Si usano i suoi filtri di blocco e di nascondimento, ma non i suoi script di pagina: le estensioni non possono eseguire codice scaricato da internet. Fino a 5 liste."
+  },
+  "optCustomPlaceholder": {
+    "message": "https://example.com/list.txt"
+  },
+  "optCustomEmpty": {
+    "message": "Nessuna lista aggiunta."
+  },
+  "optCustomLoading": {
+    "message": "Scarico la lista…"
+  },
+  "optCustomAdded": {
+    "message": "Lista aggiunta"
+  },
+  "optCustomUpdated": {
+    "message": "Lista aggiornata"
+  },
+  "optCustomRemoved": {
+    "message": "Lista rimossa"
+  },
+  "optUpdate": {
+    "message": "Aggiorna"
+  },
+  "optCustomDate": {
+    "message": "aggiornata"
+  },
+  "customErr_nothttps": {
+    "message": "Solo indirizzi https:// di un sito web (non locali)."
+  },
+  "customErr_redirect": {
+    "message": "L’indirizzo della lista rimanda a un altro. Incolla quello finale (aprilo in una scheda per vederlo)."
+  },
+  "customErr_badlist": {
+    "message": "Non è stato possibile leggere quella lista."
+  },
+  "customErr_httperror": {
+    "message": "Il sito della lista ha risposto con un errore."
+  },
+  "customErr_toobig": {
+    "message": "La lista è troppo grande (max 5 MB)."
+  },
+  "customErr_nottext": {
+    "message": "Quell’indirizzo è una pagina web, non una lista di filtri."
+  },
+  "customErr_empty": {
+    "message": "La lista è vuota."
+  },
+  "customErr_network": {
+    "message": "Impossibile scaricarla. Controlla l’indirizzo e la connessione."
+  },
+  "customErr_noroom": {
+    "message": "Non ci sta per intero: il browser limita il numero di regole di un’estensione."
+  },
+  "customErr_toomany": {
+    "message": "Hai già 5 liste. Rimuovine una per aggiungerne un’altra."
+  },
+  "optSync": {
+    "message": "Sincronizzazione tra computer"
+  },
+  "optSyncSwitch": {
+    "message": "Sincronizza le mie impostazioni"
+  },
+  "optSyncHint": {
+    "message": "Salva i tuoi interruttori, i miei filtri, i tuoi siti e gli indirizzi delle tue liste nella sincronizzazione del browser (Brave Sync in Brave), così gli altri tuoi computer ricevono le stesse. Se il browser non sincronizza i dati delle estensioni, restano solo su questo computer."
+  },
+  "optSyncAsk": {
+    "message": "Il tuo account ha già impostazioni di BlockBull da un altro computer, salvate il"
+  },
+  "optSyncUseRemote": {
+    "message": "Usa quelle dell’account"
+  },
+  "optSyncUpload": {
+    "message": "Carica quelle di questo computer"
+  },
+  "optCancel": {
+    "message": "Annulla"
+  },
+  "optSyncOn": {
+    "message": "Sincronizzazione attiva"
+  },
+  "optSyncOff": {
+    "message": "Sincronizzazione disattivata. Le tue impostazioni restano salvate nell’account."
+  },
+  "optSyncLast": {
+    "message": "Ultima sincronizzazione:"
+  },
+  "optSyncTooBig": {
+    "message": "Le tue impostazioni sono troppo grandi per la sincronizzazione (circa 65 KB al massimo), quasi sempre per colpa dei miei filtri. Il file di backup funziona comunque."
+  },
+  "siteDomains": {
+    "message": "Altri siti usati da questa pagina"
+  },
+  "siteDomainsEmpty": {
+    "message": "Questa pagina non ha caricato nulla da altri siti."
+  },
+  "siteBlock": {
+    "message": "Blocca"
+  },
+  "siteAllow": {
+    "message": "Consenti"
+  },
+  "siteReload": {
+    "message": "Ricarica la pagina per applicare."
+  },
+  "btnReload": {
+    "message": "Ricarica"
+  },
+  "optSiteRules": {
+    "message": "Siti con impostazioni proprie"
+  },
+  "optSiteRulesLead": {
+    "message": "Si impostano nel popup di BlockBull, in «Impostazioni per questo sito»: pop-up, font, video, script e frame di altri siti, JavaScript, nascondimento di elementi e gli altri siti che hai bloccato o consentito lì."
+  },
+  "optSiteRulesEmpty": {
+    "message": "Ancora nessuno."
+  },
+  "optSumBlocked": {
+    "message": "Bloccati"
+  },
+  "optSumAllowed": {
+    "message": "Consentiti"
+  },
+  "optSiteRuleRemoved": {
+    "message": "Impostazioni di quel sito rimosse"
+  },
+  "optNoRoom": {
+    "message": "Il browser non ha spazio per le regole di questa lista. Disattiva un’altra lista e riprova."
+  }
+}
