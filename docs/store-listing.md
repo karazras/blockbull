@@ -11,7 +11,7 @@ Sube `dist/blockbull-<versión>.zip` (lo crea `.\scripts\package.ps1`).
 
 ## 2. Ficha de la tienda (Store listing)
 
-**Idioma por defecto:** English. Añade también **Español** con "Add localized listing" (o "Añadir idioma").
+**Idioma por defecto:** English. Añade también **Español** con "Add localized listing" (o "Añadir idioma"). La extensión ya está en inglés, español, francés, alemán, italiano y portugués de Brasil: la tienda muestra en esos idiomas su nombre y su descripción corta (`extDesc`); la descripción larga de abajo solo está en inglés y español.
 
 ### Nombre
 `BlockBull` (sale solo del manifest)
