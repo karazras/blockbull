@@ -8,6 +8,12 @@
   "popupAds": {
     "message": "Pubblicità Twitch"
   },
+  "optCoverAds": {
+    "message": "Coprire la pubblicità di Twitch che non si può togliere"
+  },
+  "optCoverAdsHint": {
+    "message": "A volte Twitch mette la pubblicità in tutte le versioni della diretta. Spento: vedi la pubblicità e poi la diretta. Acceso: BlockBull la copre e la silenzia finché non finisce."
+  },
   "popupDrops": {
     "message": "Drop automatici"
   },

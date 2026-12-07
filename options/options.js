@@ -275,6 +275,8 @@
 
   function renderTwitch(stats) {
     $('ads').checked = settings.ads;
+    $('coverAds').checked = settings.coverAds;
+    $('coverAds').disabled = !settings.ads;
     $('drops').checked = settings.drops;
     $('interval').value = String(settings.intervalMin);
     $('interval').disabled = !settings.drops;
@@ -284,6 +286,7 @@
   }
 
   $('ads').addEventListener('change', function () { saveSettings({ ads: $('ads').checked }); });
+  $('coverAds').addEventListener('change', function () { saveSettings({ coverAds: $('coverAds').checked }); });
   $('drops').addEventListener('change', function () { saveSettings({ drops: $('drops').checked }); });
   $('interval').addEventListener('change', function () { saveSettings({ intervalMin: parseInt($('interval').value, 10) }); });
   $('reset').addEventListener('click', function () {

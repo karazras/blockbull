@@ -8,6 +8,12 @@
   "popupAds": {
     "message": "Twitch-Werbung"
   },
+  "optCoverAds": {
+    "message": "Nicht entfernbare Twitch-Werbung verdecken"
+  },
+  "optCoverAdsHint": {
+    "message": "Manchmal steckt Twitch die Werbung in jede Version des Streams. Aus: Du siehst die Werbung und dann den Stream. An: BlockBull verdeckt sie und schaltet sie stumm, bis sie vorbei ist."
+  },
   "popupDrops": {
     "message": "Drops automatisch holen"
   },

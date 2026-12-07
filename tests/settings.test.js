@@ -24,6 +24,9 @@ test('old settings without lists keep working', () => {
   assert.equal(s.ads, false);
   assert.equal(s.intervalMin, 30);
   assert.equal(S.enabledLists(s).length, 6);
+  assert.equal(s.coverAds, false); // Twitch ads that can't be removed are shown, not covered
+  assert.equal(S.clean({ coverAds: true }).coverAds, true);
+  assert.equal(S.clean({ coverAds: 'yes' }).coverAds, false);
 });
 
 test('user filters: only strings, capped in size', () => {

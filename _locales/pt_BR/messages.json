@@ -8,6 +8,12 @@
   "popupAds": {
     "message": "Anúncios da Twitch"
   },
+  "optCoverAds": {
+    "message": "Cobrir anúncios da Twitch que não dá para tirar"
+  },
+  "optCoverAdsHint": {
+    "message": "Às vezes a Twitch coloca o anúncio em todas as versões da live. Desligado: você vê o anúncio e depois a live. Ligado: o BlockBull cobre e silencia o anúncio até acabar."
+  },
   "popupDrops": {
     "message": "Resgatar drops sozinho"
   },

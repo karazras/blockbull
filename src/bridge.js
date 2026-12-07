@@ -10,7 +10,7 @@
 
   function postCfg() {
     window.postMessage({
-      __tsb: 'cfg', ads: current.ads,
+      __tsb: 'cfg', ads: current.ads, cover: current.coverAds,
       coverTitle: chrome.i18n.getMessage('coverTitle'), coverText: chrome.i18n.getMessage('coverText')
     }, ORIGIN);
   }

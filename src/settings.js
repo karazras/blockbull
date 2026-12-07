@@ -9,7 +9,7 @@
   // Regional lists, by the browser language that switches them on at install ("es" is already in "ads").
   var REGIONAL = { de: 'germany', fr: 'france', it: 'italy', pt: 'portuguese', nl: 'dutch', pl: 'polish' };
   var REGIONAL_IDS = Object.keys(REGIONAL).map(function (k) { return REGIONAL[k]; });
-  var DEFAULTS = { ads: true, web: true, drops: true, intervalMin: 15, lists: LISTS, advanced: false };
+  var DEFAULTS = { ads: true, coverAds: false, web: true, drops: true, intervalMin: 15, lists: LISTS, advanced: false };
   var INTERVALS = [5, 10, 15, 30, 60];
   var MAX_USER_FILTERS = 100000; // characters in "My filters"
 
@@ -24,6 +24,8 @@
     s = s && typeof s === 'object' ? s : {};
     return {
       ads: typeof s.ads === 'boolean' ? s.ads : DEFAULTS.ads,
+      // a Twitch ad that couldn't be removed: false = let it play, true = cover and mute it
+      coverAds: typeof s.coverAds === 'boolean' ? s.coverAds : DEFAULTS.coverAds,
       web: typeof s.web === 'boolean' ? s.web : DEFAULTS.web,
       drops: typeof s.drops === 'boolean' ? s.drops : DEFAULTS.drops,
       intervalMin: INTERVALS.indexOf(s.intervalMin) !== -1 ? s.intervalMin : DEFAULTS.intervalMin,
