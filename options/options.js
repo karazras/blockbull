@@ -231,7 +231,7 @@
   // ---------- backup ----------
 
   $('exportBtn').addEventListener('click', function () {
-    chrome.storage.local.get(['settings', 'userFilters', 'sitesOff', 'siteRules', 'globalRules']).then(function (r) {
+    chrome.storage.local.get(['settings', 'userFilters', 'sitesOff', 'siteRules', 'globalRules', 'customLists']).then(function (r) {
       var file = BBBackup.makeBackup(r, chrome.runtime.getManifest().version);
       var url = URL.createObjectURL(new Blob([JSON.stringify(file, null, 2)], { type: 'application/json' }));
       var a = document.createElement('a');
@@ -255,7 +255,12 @@
       var data = BBBackup.parseBackup(text);
       if (!data) { toast(t('optImportBad')); return; }
       if (!window.confirm(t('optImportConfirm'))) return;
-      return chrome.storage.local.set(data).then(function () { toast(t('optImported')); });
+      var urls = data.customLists; // addresses only: the worker downloads them
+      delete data.customLists;
+      return chrome.storage.local.set(data).then(function () {
+        toast(t('optImported'));
+        return chrome.runtime.sendMessage({ type: 'custom-set', urls: urls });
+      }).then(function (r) { if (r && !r.ok && r.failed.length) toast(errText('network')); });
     }).catch(function () { toast(t('optImportBad')); });
   });
 
@@ -304,6 +309,66 @@
     saveSettings({ advanced: $('advanced').checked }).then(function () { toast(t('optSaved')); });
   });
 
+  // ---------- lists from other sources (added by web address) ----------
+
+  function errText(code) { return t('customErr_' + String(code || 'network').replace(/-/g, '')); }
+
+  function customAction(type, url, okKey, btn) {
+    if (btn) btn.disabled = true;
+    if (type !== 'custom-remove') toast(t('optCustomLoading'));
+    return chrome.runtime.sendMessage({ type: type, url: url }).then(function (r) {
+      toast(r && r.ok ? t(okKey) : errText(r && r.error));
+      return !!(r && r.ok);
+    }).catch(function () { toast(errText('network')); return false; })
+      .finally(function () { if (btn) btn.disabled = false; });
+  }
+
+  function renderCustom(lists) {
+    var ul = $('customLists');
+    ul.textContent = '';
+    lists.forEach(function (l) {
+      var li = document.createElement('li');
+      var what = document.createElement('span');
+      what.className = 'what';
+      var name = document.createElement('span');
+      name.textContent = l.title || l.url;
+      name.title = l.url;
+      var small = document.createElement('small');
+      var parts = [];
+      if (l.title) parts.push(l.url);
+      parts.push(nf.format(l.filters) + ' ' + t('optRules'), nf.format(l.cosmetic) + ' ' + t('optSelectors'));
+      if (l.updated) parts.push(t('optCustomDate') + ' ' + new Date(l.updated).toLocaleDateString(chrome.i18n.getUILanguage()));
+      small.textContent = parts.join(' · ');
+      what.append(name, small);
+      if (l.error) {
+        var err = document.createElement('small');
+        err.className = 'err';
+        err.textContent = errText(l.error);
+        what.append(err);
+      }
+      var upd = document.createElement('button');
+      upd.type = 'button';
+      upd.className = 'ghost';
+      upd.textContent = t('optUpdate');
+      upd.addEventListener('click', function () { customAction('custom-update', l.url, 'optCustomUpdated', upd); });
+      var del = document.createElement('button');
+      del.type = 'button';
+      del.className = 'ghost';
+      del.textContent = t('optRemove');
+      del.addEventListener('click', function () { customAction('custom-remove', l.url, 'optCustomRemoved', del); });
+      li.append(what, upd, del);
+      ul.append(li);
+    });
+    $('customEmpty').hidden = lists.length > 0;
+  }
+
+  $('customForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var url = BBCustomLists.cleanListUrl($('customInput').value);
+    if (!url) { toast(errText('not-https')); return; }
+    customAction('custom-add', url, 'optCustomAdded', $('customAdd')).then(function (ok) { if (ok) $('customInput').value = ''; });
+  });
+
   // ---------- keyboard shortcuts ----------
 
   function renderShortcuts() {
@@ -330,7 +395,7 @@
   // ---------- load ----------
 
   Promise.all([
-    chrome.storage.local.get(['settings', 'stats', 'sitesOff', 'userFilters', 'siteRules', 'globalRules']),
+    chrome.storage.local.get(['settings', 'stats', 'sitesOff', 'userFilters', 'siteRules', 'globalRules', 'customLists']),
     fetch('../rules/lists.json').then(function (r) { return r.json(); }).catch(function () { return []; })
   ]).then(function (res) {
     var r = res[0];
@@ -344,6 +409,7 @@
     siteRulesNow = TSBSiteRules.cleanSiteRules(r.siteRules);
     globalNow = TSBSiteRules.cleanGlobal(r.globalRules);
     renderSiteRules();
+    renderCustom(BBCustomLists.cleanCustomLists(r.customLists));
     $('advanced').checked = settings.advanced;
     renderTwitch(r.stats);
     markNav();
@@ -359,6 +425,7 @@
     if (changes.siteRules) siteRulesNow = TSBSiteRules.cleanSiteRules(changes.siteRules.newValue);
     if (changes.globalRules) globalNow = TSBSiteRules.cleanGlobal(changes.globalRules.newValue);
     if (changes.siteRules || changes.globalRules) renderSiteRules();
+    if (changes.customLists) renderCustom(BBCustomLists.cleanCustomLists(changes.customLists.newValue));
     if (changes.settings) $('advanced').checked = settings.advanced;
     if (changes.settings || changes.stats) {
       chrome.storage.local.get('stats').then(function (s) { renderTwitch(s.stats); });

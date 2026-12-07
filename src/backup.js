@@ -1,6 +1,7 @@
 /*
  * Settings backup for the settings page: one JSON file with your switches, My filters,
- * sites switched off, per-site settings and the advanced "Everywhere" rules. Counters are not included.
+ * sites switched off, per-site settings, the advanced "Everywhere" rules and the addresses of
+ * lists added by web address (they are downloaded again on import). Counters are not included.
  * Importing cleans every field the same way the extension cleans its own storage.
  */
 (function (root) {
@@ -9,6 +10,7 @@
   var S = node ? require('./settings.js') : root.TSBSettings;
   var W = node ? require('./web-rules.js') : root.TSBWeb;
   var R = node ? require('./site-rules.js') : root.TSBSiteRules;
+  var C = node ? require('./custom-lists.js') : root.BBCustomLists;
   var APP = 'BlockBull';
   var FORMAT = 1;
   var MAX_BYTES = 1024 * 1024;
@@ -24,11 +26,18 @@
       userFilters: S.cleanUserFilters(data.userFilters),
       sitesOff: W.cleanSites(data.sitesOff),
       siteRules: R.cleanSiteRules(data.siteRules),
-      globalRules: R.cleanGlobal(data.globalRules)
+      globalRules: R.cleanGlobal(data.globalRules),
+      customLists: listUrls(data.customLists)
     };
   }
 
-  // -> { settings, userFilters, sitesOff, siteRules, globalRules } or null when it isn't a BlockBull backup.
+  // ["https://..."] or [{ url }] -> clean addresses
+  function listUrls(a) {
+    return C.cleanCustomLists((Array.isArray(a) ? a : []).map(function (x) { return typeof x === 'string' ? { url: x } : x; }))
+      .map(function (l) { return l.url; });
+  }
+
+  // -> { settings, userFilters, sitesOff, siteRules, globalRules, customLists: [url] } or null when it isn't a BlockBull backup.
   function parseBackup(text) {
     if (typeof text !== 'string' || text.length > MAX_BYTES) return null;
     var obj;
@@ -42,7 +51,8 @@
       userFilters: S.cleanUserFilters(obj.userFilters),
       sitesOff: W.cleanSites(obj.sitesOff).filter(hasDot),
       siteRules: rules,
-      globalRules: R.cleanGlobal(obj.globalRules) // older backups have none: clears them
+      globalRules: R.cleanGlobal(obj.globalRules), // older backups have none: clears them
+      customLists: listUrls(obj.customLists)
     };
   }
 

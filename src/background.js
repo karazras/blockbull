@@ -7,7 +7,7 @@
  * "My filters" (written in the settings page or picked with the element picker) are compiled here
  * into dynamic rules and extra hiding selectors.
  */
-importScripts('settings.js', 'web-rules.js', 'filter-compiler.js', 'site-rules.js');
+importScripts('settings.js', 'web-rules.js', 'filter-compiler.js', 'site-rules.js', 'custom-lists.js', 'bg-custom-lists.js');
 
 var INVENTORY_URL = 'https://www.twitch.tv/drops/inventory?tsb=auto';
 var TWITCH_TABS = 'https://www.twitch.tv/*';
@@ -327,10 +327,11 @@ function fetchJson(file) {
 var cosmeticDb = null;
 function getCosmeticDb() {
   if (!cosmeticDb) {
-    var p = Promise.all([getSettings(), getUserFilters(), fetchJson('lists.json')]).then(function (res) {
+    var p = Promise.all([getSettings(), getUserFilters(), fetchJson('lists.json'), customCosmeticDbs()]).then(function (res) {
       var on = TSBSettings.enabledLists(res[0]);
       var files = res[2].filter(function (m) { return on.indexOf(m.id) !== -1; }).map(function (m) { return m.cosmetic; });
       return Promise.all(files.map(fetchJson)).then(function (dbs) {
+        dbs = dbs.concat(res[3]); // lists added by web address
         dbs.push(BBFilters.compileCosmetic(res[1]));
         return BBFilters.mergeCosmetic.apply(null, dbs);
       });
@@ -572,6 +573,7 @@ chrome.runtime.onInstalled.addListener(function () {
     .then(function () { return serial(syncUserRules); })
     .then(function () { return serial(syncMalwarePage); })
     .then(function () { return serial(syncSiteRules); })
+    .then(function () { return serial(syncCustomRules); })
     .then(function () { return serial(function () { return syncScriptlets(true); }); });
 });
 
@@ -586,13 +588,14 @@ chrome.storage.onChanged.addListener(function (changes, area) {
   if (changes.siteRules || changes.sitesOff || changes.globalRules) serial(syncSiteRules);
   if (changes.sitesOff || changes.userFilters) serial(function () { return syncScriptlets(false); });
   if (changes.userFilters) { resetCosmetic(); serial(syncUserRules); }
+  if (changes.customData) { resetCosmetic(); serial(syncCustomRules); }
   if (!changes.settings) return;
   var a = TSBSettings.clean(changes.settings.oldValue);
   var b = TSBSettings.clean(changes.settings.newValue);
   if (a.drops !== b.drops || a.intervalMin !== b.intervalMin) serial(schedule); // ads toggle keeps the timer
   var listsChanged = TSBSettings.enabledLists(a).join() !== TSBSettings.enabledLists(b).join();
   if (a.web !== b.web || listsChanged) { serial(syncRulesets); serial(function () { return syncScriptlets(false); }); }
-  if (a.web !== b.web) { serial(syncUserRules); serial(syncSiteRules); }
+  if (a.web !== b.web) { serial(syncUserRules); serial(syncSiteRules); serial(syncCustomRules); }
   if (a.web !== b.web || a.lists.malware !== b.lists.malware) serial(syncMalwarePage);
   if (listsChanged) resetCosmetic();
 });
@@ -606,6 +609,8 @@ chrome.runtime.onMessage.addListener(function (msg, sender, sendResponse) {
   if (sender.id !== chrome.runtime.id || !msg || typeof msg !== 'object') return false;
   var fromTwitch = !!sender.tab && isTwitch(parse(sender.url || sender.tab.url));
   var fromPopup = !sender.tab && typeof sender.url === 'string' && sender.url.indexOf(chrome.runtime.getURL('')) === 0;
+  // the settings page opens in a tab, so it has sender.tab; only that exact page counts
+  var fromSettings = typeof sender.url === 'string' && sender.url.split(/[?#]/)[0] === chrome.runtime.getURL('options/options.html');
 
   if (msg.type === 'css-host') {
     onCssHost(sender).then(sendResponse).catch(function () { sendResponse({ off: true }); });
@@ -651,7 +656,20 @@ chrome.runtime.onMessage.addListener(function (msg, sender, sendResponse) {
       .catch(function () { sendResponse({ ok: false }); });
     return true;
   }
-  if (msg.type === 'reset-stats' && fromPopup) {
+  if ((msg.type === 'custom-add' || msg.type === 'custom-update' || msg.type === 'custom-remove') && fromSettings &&
+      typeof msg.url === 'string' && msg.url.length <= 4096) {
+    customSerial(function () { return msg.type === 'custom-remove' ? customRemove(msg.url) : customAddOrUpdate(msg.url); })
+      .then(sendResponse)
+      .catch(function () { sendResponse({ ok: false, error: 'network' }); });
+    return true;
+  }
+  if (msg.type === 'custom-set' && fromSettings && Array.isArray(msg.urls)) {
+    customSerial(function () { return customSet(msg.urls.slice(0, 20)); })
+      .then(sendResponse)
+      .catch(function () { sendResponse({ ok: false, failed: [] }); });
+    return true;
+  }
+  if (msg.type === 'reset-stats' && (fromPopup || fromSettings)) {
     serial(function () { return chrome.storage.local.set({ stats: { ads: 0, drops: 0 } }); })
       .then(function () { sendResponse({ ok: true }); })
       .catch(function () { sendResponse({ ok: false }); });

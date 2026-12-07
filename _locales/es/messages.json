@@ -486,6 +486,60 @@
   "gridRow_3pframe": {
     "message": "Marcos de otras webs"
   },
+  "optCustom": {
+    "message": "Listas de otras fuentes"
+  },
+  "optCustomLead": {
+    "message": "Pega la dirección (https://…) de cualquier lista de filtros, como en uBlock Origin. Se descarga solo cuando la añades o pulsas «Actualizar». Se usan sus bloqueos y sus filtros para ocultar elementos, pero no sus scripts: las extensiones no pueden ejecutar código descargado de internet. Hasta 5 listas."
+  },
+  "optCustomPlaceholder": {
+    "message": "https://ejemplo.com/lista.txt"
+  },
+  "optCustomEmpty": {
+    "message": "No has añadido ninguna lista."
+  },
+  "optCustomLoading": {
+    "message": "Descargando la lista…"
+  },
+  "optCustomAdded": {
+    "message": "Lista añadida"
+  },
+  "optCustomUpdated": {
+    "message": "Lista actualizada"
+  },
+  "optCustomRemoved": {
+    "message": "Lista quitada"
+  },
+  "optUpdate": {
+    "message": "Actualizar"
+  },
+  "optCustomDate": {
+    "message": "actualizada el"
+  },
+  "customErr_nothttps": {
+    "message": "Solo se aceptan direcciones https:// de una web (no locales)."
+  },
+  "customErr_httperror": {
+    "message": "La web de la lista respondió con un error."
+  },
+  "customErr_toobig": {
+    "message": "La lista es demasiado grande (máximo 5 MB)."
+  },
+  "customErr_nottext": {
+    "message": "Esa dirección es una página web, no una lista de filtros."
+  },
+  "customErr_empty": {
+    "message": "La lista está vacía."
+  },
+  "customErr_network": {
+    "message": "No se pudo descargar. Comprueba la dirección y tu conexión."
+  },
+  "customErr_noroom": {
+    "message": "No cabe entera: el navegador limita cuántas reglas puede tener una extensión."
+  },
+  "customErr_toomany": {
+    "message": "Ya tienes 5 listas. Quita una para añadir otra."
+  },
   "siteDomains": {
     "message": "Otras webs que usa esta página"
   },
