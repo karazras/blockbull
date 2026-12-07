@@ -149,6 +149,20 @@
       "48": "icons/icon48.png"
     }
   },
+  "commands": {
+    "pick-element": {
+      "suggested_key": { "default": "Alt+Shift+H" },
+      "description": "__MSG_cmdPick__"
+    },
+    "zap-element": {
+      "suggested_key": { "default": "Alt+Shift+K" },
+      "description": "__MSG_cmdZap__"
+    },
+    "toggle-site": {
+      "suggested_key": { "default": "Alt+Shift+O" },
+      "description": "__MSG_cmdToggle__"
+    }
+  },
   "options_ui": {
     "page": "options/options.html",
     "open_in_tab": true

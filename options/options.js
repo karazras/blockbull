@@ -278,6 +278,29 @@
   }
   window.addEventListener('scroll', markNav, { passive: true });
 
+  // ---------- keyboard shortcuts ----------
+
+  function renderShortcuts() {
+    if (!chrome.commands) return;
+    chrome.commands.getAll().then(function (cmds) {
+      var ul = $('shortcutList');
+      ul.textContent = '';
+      cmds.forEach(function (c) {
+        if (!c.description) return;
+        var li = document.createElement('li');
+        var key = document.createElement('kbd');
+        key.textContent = c.shortcut || t('optShortcutNone');
+        var what = document.createElement('span');
+        what.textContent = c.description;
+        li.append(key, what);
+        ul.append(li);
+      });
+    }).catch(function () { /* not available */ });
+  }
+  renderShortcuts();
+  // coming back from brave://extensions/shortcuts
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) renderShortcuts(); });
+
   // ---------- load ----------
 
   Promise.all([
