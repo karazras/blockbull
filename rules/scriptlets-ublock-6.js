@@ -555,11 +555,13 @@
       } catch (e) { /* another site's frame: nothing to do */ }
     }
     function fix(node) {
-      if (!node || node.nodeType !== 1) return;
-      if (node.nodeName === 'IFRAME') fixFrame(node);
+      if (!node) return;
+      var t = node.nodeType;
+      if (t !== 1 && t !== 11) return; // element, or a fragment (frames inside it get added with it)
+      if (t === 1 && node.nodeName === 'IFRAME') fixFrame(node);
       // most added elements have no children: no search at all for them
-      if (node.firstElementChild && node.getElementsByTagName) {
-        var l = node.getElementsByTagName('iframe');
+      if (node.firstElementChild && node.querySelectorAll) {
+        var l = node.querySelectorAll('iframe');
         for (var i = 0; i < l.length; i++) fixFrame(l[i]);
       }
     }

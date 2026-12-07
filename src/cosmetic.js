@@ -26,6 +26,7 @@
                              // element added around it while the page loads
   var pending = [];
   var queue = [];
+  var changed = new Set(); // elements already read whose class or id changed since
   var timer = 0;
   var off = false;
 
@@ -70,6 +71,9 @@
     if (off) return;
     var nodes = queue.splice(0, queue.length);
     for (var i = 0; i < nodes.length && seen.size < MAX_SEEN; i++) scan(nodes[i]);
+    // only the element itself: its new names (names already checked are skipped in scanElement)
+    changed.forEach(function (el) { if (done.has(el) && el.isConnected) scanElement(el); });
+    changed.clear();
     while (pending.length) send({ type: 'css-tokens', tokens: pending.splice(0, BATCH) });
   }
 
@@ -84,10 +88,19 @@
     new MutationObserver(function (records) {
       if (off || seen.size >= MAX_SEEN) return;
       for (var i = 0; i < records.length; i++) {
-        var added = records[i].addedNodes;
+        var r = records[i];
+        if (r.type === 'attributes') {
+          // a class or id given to an element that was already read (e.g. an ad box filled in later)
+          if (done.has(r.target) && changed.size < BATCH) {
+            changed.add(r.target);
+            if (!timer) timer = setTimeout(tick, 120);
+          }
+          continue;
+        }
+        var added = r.addedNodes;
         for (var j = 0; j < added.length; j++) if (added[j].nodeType === 1) later(added[j]);
       }
-    }).observe(document.documentElement, { childList: true, subtree: true });
+    }).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'id'] });
     // No second full pass at DOMContentLoaded: the observer already reports every element the
     // page adds after this first pass.
   }
@@ -104,9 +117,12 @@
       var el = all[j];
       for (var k = el.attributes.length - 1; k >= 0; k--) {
         var name = el.attributes[k].name.toLowerCase(), value = el.attributes[k].value;
+        // data: images only where they are shown as pictures (a data: SVG in a frame could run script)
+        var picture = name === 'src' && (el.localName === 'img' || el.localName === 'source') && /^\s*data:image\//i.test(value);
         if (name.indexOf('on') === 0 || name === 'srcdoc' ||
-            (/^(href|src|action|formaction|xlink:href|data)$/.test(name) && /^\s*(javascript|data|vbscript):/i.test(value) &&
-             !/^\s*data:image\//i.test(value))) el.removeAttribute(el.attributes[k].name);
+            (/^(href|src|action|formaction|xlink:href|data)$/.test(name) && /^\s*(javascript|data|vbscript):/i.test(value) && !picture)) {
+          el.removeAttribute(el.attributes[k].name);
+        }
       }
     }
   }

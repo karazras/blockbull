@@ -508,7 +508,9 @@
   }
 
   function push(map, key, val) {
-    const a = map[key] || (map[key] = []);
+    if (key === '__proto__') return;
+    // own keys only: a site named "constructor" must not reach Object.prototype
+    const a = Object.prototype.hasOwnProperty.call(map, key) ? map[key] : (map[key] = []);
     if (a.indexOf(val) === -1) a.push(val);
   }
 
@@ -610,7 +612,7 @@
 
   // ---------- scriptlets ("site##+js(name, args...)") ----------
   // Names (and uBlock Origin's short aliases) of the scriptlets in src/scriptlets-lib.js.
-  const SCRIPTLETS = {};
+  const SCRIPTLETS = Object.create(null); // no "constructor", "toString"... from Object.prototype
   [
     ['set-constant', 'set'],
     ['abort-on-property-read', 'aopr'],

@@ -111,11 +111,13 @@
     return list.length > 0;
   }
 
-  var done = new WeakSet();
+  // Each filter remembers the elements it already handled, so several filters on one element all apply.
   function act(f, el) {
     var styling = f.action && f.action[0] === 'style';
     // never hide or remove the whole page; restyling it (e.g. giving back scrolling) is fine
-    if (!el || el.nodeType !== 1 || (!styling && !isEl(el)) || done.has(el)) return;
+    if (!el || el.nodeType !== 1 || (!styling && !isEl(el))) return;
+    var done = f.done || (f.done = new WeakSet());
+    if (done.has(el)) return;
     done.add(el);
     if (f.action && f.action[0] === 'remove') { el.remove(); return; }
     if (f.action && f.action[0] === 'style') {
