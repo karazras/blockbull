@@ -7,7 +7,8 @@
  * "My filters" (written in the settings page or picked with the element picker) are compiled here
  * into dynamic rules and extra hiding selectors.
  */
-importScripts('settings.js', 'web-rules.js', 'filter-compiler.js', 'site-rules.js', 'custom-lists.js', 'bg-custom-lists.js');
+importScripts('settings.js', 'web-rules.js', 'filter-compiler.js', 'site-rules.js', 'custom-lists.js', 'bg-custom-lists.js',
+  'backup.js', 'sync-data.js', 'bg-sync.js');
 
 var INVENTORY_URL = 'https://www.twitch.tv/drops/inventory?tsb=auto';
 var TWITCH_TABS = 'https://www.twitch.tv/*';
@@ -582,7 +583,12 @@ serial(ensureAlarm);
 setupBadge();
 
 chrome.storage.onChanged.addListener(function (changes, area) {
+  if (area === 'sync') {
+    if (changes[BBSync.META]) customSerial(syncPull).catch(function () { /* damaged: ignore */ });
+    return;
+  }
   if (area !== 'local') return;
+  if (SYNC_KEYS.some(function (k) { return changes[k]; })) syncSoon();
   if (changes.sitesOff) serial(syncSites);
   if (changes.siteRules) siteRulesCache = null;
   if (changes.siteRules || changes.sitesOff || changes.globalRules) serial(syncSiteRules);
@@ -667,6 +673,14 @@ chrome.runtime.onMessage.addListener(function (msg, sender, sendResponse) {
     customSerial(function () { return customSet(msg.urls.slice(0, 20)); })
       .then(sendResponse)
       .catch(function () { sendResponse({ ok: false, failed: [] }); });
+    return true;
+  }
+  if ((msg.type === 'sync-status' || msg.type === 'sync-enable' || msg.type === 'sync-disable') && fromSettings) {
+    customSerial(function () {
+      if (msg.type === 'sync-enable') return syncEnable(msg.mode === 'download' ? 'download' : 'upload');
+      if (msg.type === 'sync-disable') return syncDisable();
+      return syncStatus();
+    }).then(sendResponse).catch(function () { sendResponse(null); });
     return true;
   }
   if (msg.type === 'reset-stats' && (fromPopup || fromSettings)) {

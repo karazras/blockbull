@@ -133,7 +133,15 @@ async function customSet(urls) {
   for (var j = 0; j < want.length; j++) {
     if (have.some(function (l) { return l.url === want[j] && !l.error; })) continue;
     var r = await customAddOrUpdate(want[j]);
-    if (!r.ok) failed.push(want[j]);
+    if (!r.ok) {
+      failed.push(want[j]);
+      // keep the address (with the reason) so it isn't lost and can be updated later
+      var now = await getCustomLists();
+      if (!now.some(function (l) { return l.url === want[j]; })) {
+        now.push({ url: want[j], error: r.error });
+        await chrome.storage.local.set({ customLists: now });
+      }
+    }
   }
   return { ok: !failed.length, failed: failed };
 }

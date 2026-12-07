@@ -540,6 +540,39 @@
   "customErr_toomany": {
     "message": "You already have 5 lists. Remove one to add another."
   },
+  "optSync": {
+    "message": "Sync between computers"
+  },
+  "optSyncSwitch": {
+    "message": "Sync my settings"
+  },
+  "optSyncHint": {
+    "message": "Keeps your switches, My filters, your sites and your lists’ addresses in the browser’s own sync (Brave Sync in Brave), so your other computers get the same. If the browser doesn’t sync extension data, they stay on this computer only."
+  },
+  "optSyncAsk": {
+    "message": "Your account already has BlockBull settings from another computer, saved on"
+  },
+  "optSyncUseRemote": {
+    "message": "Use the account’s"
+  },
+  "optSyncUpload": {
+    "message": "Upload this computer’s"
+  },
+  "optCancel": {
+    "message": "Cancel"
+  },
+  "optSyncOn": {
+    "message": "Sync is on"
+  },
+  "optSyncOff": {
+    "message": "Sync is off. Your settings stay saved in the account."
+  },
+  "optSyncLast": {
+    "message": "Last synced:"
+  },
+  "optSyncTooBig": {
+    "message": "Your settings are too big to sync (about 65 KB at most), almost always because of My filters. The backup file still works."
+  },
   "siteDomains": {
     "message": "Other sites this page uses"
   },

@@ -153,3 +153,5 @@ button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible
   font: 600 12px/1.6 ui-monospace, Consolas, monospace; text-align: center;
 }
 .sites li small.err { color: var(--brand-soft); }
+.ask { margin-top: 12px; padding: 14px 16px; border: 1px solid var(--brand); border-radius: 10px; background: var(--raise); }
+.ask p { margin: 0 0 10px; }
