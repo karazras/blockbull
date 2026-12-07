@@ -77,7 +77,7 @@ Para volver a generar el icono y las imágenes de la tienda desde `assets/`:
 | `src/filter-compiler.js` | Convierte listas y Mis filtros en reglas del navegador y selectores (lo usan el script de listas y la extensión) |
 | `src/cosmetic.js` | En cada web, pide el CSS que oculta los huecos de anuncios y arranca los filtros avanzados |
 | `src/procedural.js` | Aplica los filtros avanzados (`:has-text()`, `:upward()`, `:remove()`...) y los repite cuando la página cambia |
-| `src/scriptlets-lib.js` | Los scripts de las listas (scriptlets): `set-constant`, `json-prune`, `no-setTimeout-if`... El script de listas los empaqueta en `rules/scriptlets-*.js` |
+| `src/scriptlets-lib.js` | Los scripts de las listas (scriptlets): `set-constant`, `json-prune`, `no-setTimeout-if`... y los que limpian lo que manda el servidor (`json-prune-fetch-response`, `trusted-replace-xhr-response`...; con estos se quitan los anuncios de vídeo de YouTube; los `trusted-` solo se aceptan de las listas de uBlock). El script de listas los empaqueta en `rules/scriptlets-*.js` |
 | `src/site-rules.js` | Ajustes por web y modo avanzado: los convierte en reglas del navegador |
 | `src/no-popups.js` | Bloquea ventanas emergentes en las webs que lo piden |
 | `src/backup.js` | Crea y comprueba la copia de seguridad (también la usa la sincronización) |

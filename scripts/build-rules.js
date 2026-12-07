@@ -228,7 +228,7 @@ async function main() {
     const nSpecific = Object.values(db.specific).reduce((n, a) => n + a.length, 0);
     fs.writeFileSync(path.join(OUT, cosmeticFile(name)), JSON.stringify(db));
     const nProc = Object.values(db.procedural).reduce((n, a) => n + a.length, 0);
-    const sl = compileScriptlets(parts.join('\n'));
+    const sl = compileScriptlets(parts.join('\n'), { trusted: name === 'ublock' }); // trusted ones: uBlock's own lists only
     const slFile = writeScriptlets(name, sl);
     const entry = { id: name, rules: rules.length, filters: stats.converted, selectors: nKeyed + db.complex.length + nSpecific + nProc, cosmetic: cosmeticFile(name) };
     if (slFile) { entry.scriptlets = slFile; entry.scriptletCount = Object.values(sl.specific).reduce((n, a) => n + a.length, 0); }
