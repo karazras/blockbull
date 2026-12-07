@@ -618,3 +618,58 @@ test('only HEVC in the player and none ad-free: no quality request, a note says 
   assert.equal(posted.some((p) => p.type === 'quality'), false);
   assert.ok(notes.some((n) => /tampoco se puede cambiar de calidad/.test(n)), notes.join('\n'));
 });
+
+// In another site's frame the BroadcastChannel never reaches the page: the page hands the worker a port.
+function addPortSupport(scope) {
+  const listeners = [];
+  scope.addEventListener = (type, fn) => { if (type === 'message') listeners.push(fn); };
+  scope.dispatch = (data, ports) => {
+    let stopped = false;
+    const e = { data, ports: ports || [], stopImmediatePropagation() { stopped = true; } };
+    for (const fn of listeners) { if (stopped) break; fn(e); }
+    return stopped;
+  };
+  return scope;
+}
+class FakePort {
+  constructor() { this.sent = []; }
+  postMessage(m) { this.sent.push(m); }
+}
+
+test('the page\'s port is taken once, hidden from Twitch, and used instead of the BroadcastChannel', async () => {
+  const { scope, posted } = makeScope([
+    ['https://gql.twitch.tv/gql', tokenReply],
+    ['https://usher.ttvnw.net/', { body: masterFor('x') }],
+    ['https://weaver.hls.ttvnw.net/x-720', { body: ADS }]
+  ]);
+  addPortSupport(scope);
+  workerMain(INIT, H, scope);
+  const twitchSaw = [];
+  scope.addEventListener('message', (e) => twitchSaw.push(e.data)); // Twitch's own listener comes later
+  const port = new FakePort();
+  assert.equal(scope.dispatch({ __tsbPort: 'other-tab' }, [new FakePort()]), false, 'another tab id is not ours');
+  assert.equal(scope.dispatch('hello'), false);
+  assert.equal(scope.dispatch({ __tsbPort: 'tab1' }, [port]), true);
+  assert.equal(scope.dispatch({ __tsbPort: 'tab1' }, [new FakePort()]), true, 'a second port is swallowed, not taken');
+  assert.deepEqual(twitchSaw, [{ __tsbPort: 'other-tab' }, 'hello']);
+  await (await scope.fetch(USHER)).text();
+  await (await scope.fetch('https://weaver.hls.ttvnw.net/x-720.m3u8')).text();
+  assert.deepEqual(posted, [], 'nothing more on the BroadcastChannel');
+  assert.deepEqual(port.sent.filter((m) => m.type !== 'note').map((m) => [m.type, m.tabId]), [['ad-start', 'tab1'], ['cover', 'tab1']]);
+  assert.ok(port.sent.some((m) => m.type === 'note'), 'notes go through the port too');
+});
+
+test('settings sent through the port turn filtering off', async () => {
+  const { scope } = makeScope([
+    ['https://usher.ttvnw.net/', { body: masterFor('orig') }],
+    ['https://weaver.hls.ttvnw.net/orig-720', { body: ADS }]
+  ]);
+  addPortSupport(scope);
+  workerMain(INIT, H, scope);
+  const port = new FakePort();
+  scope.dispatch({ __tsbPort: 'tab1' }, [port]);
+  port.onmessage({ data: { type: 'cfg', tabId: 'tab1', ads: false } });
+  await (await scope.fetch(USHER)).text();
+  const out = await (await scope.fetch('https://weaver.hls.ttvnw.net/orig-720.m3u8')).text();
+  assert.equal(out, ADS);
+});

@@ -54,16 +54,39 @@
     var orphanAd = new Map(); // playlists not listed in any master we saw -> true while they carry an ad
     var seenClientAds = new Set(); // ids of client-side ad cues already counted
 
+    // Link to the page: a BroadcastChannel at first, then a MessagePort the page hands over in its first
+    // message, used alone from then on. (When the player sits in a frame of another site the browser keeps
+    // that frame apart and the BroadcastChannel never reaches the page; a port always does.)
     var bc = null;
+    var port = null;
+    function onCfg(e) {
+      var d = e && e.data;
+      if (d && d.type === 'cfg' && d.tabId === tabId) state.ads = d.ads !== false;
+    }
     try {
       if (init && init.channelName && typeof scope.BroadcastChannel === 'function') {
         bc = new scope.BroadcastChannel(init.channelName);
-        bc.onmessage = function (e) {
-          var d = e && e.data;
-          if (d && d.type === 'cfg' && d.tabId === tabId) state.ads = d.ads !== false;
-        };
+        bc.onmessage = onCfg;
       }
     } catch (e) { bc = null; }
+    // Added before Twitch's code runs, so this listener comes first and Twitch never sees our message.
+    if (typeof scope.addEventListener === 'function') {
+      scope.addEventListener('message', function (e) {
+        var d = e && e.data;
+        if (!d || typeof d !== 'object' || d.__tsbPort !== tabId) return;
+        e.stopImmediatePropagation();
+        var p = e.ports && e.ports[0];
+        if (port || !p || typeof p.postMessage !== 'function') return;
+        port = p;
+        port.onmessage = onCfg;
+      });
+    }
+    function send(msg) {
+      try {
+        if (port) port.postMessage(msg);
+        else if (bc) bc.postMessage(msg);
+      } catch (e) { /* channel closed */ }
+    }
 
     // Short notes (in Spanish, the user reads them) in the tab's console (F12 > Console, filter "BlockBull")
     // so a missed ad can be explained. Only on changes: nothing is written while the stream plays normally.
@@ -77,14 +100,12 @@
     function quality(v) { return v ? (v.height || '?') + 'p' + (v.fps ? Math.round(v.fps) : '') + ' ' + (v.family || v.video || '') : '?'; }
 
     function post(msg) {
-      if (!bc) return;
       msg.tabId = tabId;
-      try { bc.postMessage(msg); } catch (e) { /* channel closed */ }
+      send(msg);
     }
 
     function notify(type, login, on) {
-      if (!bc) return;
-      try { bc.postMessage({ type: type, tabId: tabId, login: login, on: on === true }); } catch (e) { /* channel closed */ }
+      send({ type: type, tabId: tabId, login: login, on: on === true });
     }
 
     // The page covers and mutes the player while Twitch's own ad plays. Sent on every refresh of an ad
