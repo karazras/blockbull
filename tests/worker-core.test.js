@@ -444,9 +444,37 @@ test('after every backup failed, a new search starts within a few seconds', asyn
   const hook = workerMain(INIT, H, hookScope.scope);
   await (await hookScope.scope.fetch(USHER)).text();
   await (await hookScope.scope.fetch('https://weaver.hls.ttvnw.net/x-720.m3u8')).text();
-  const failedAt = [...hook.channels.get('somechannel').failAt.values()][0];
-  assert.ok(failedAt > 0);
+  const failed = [...hook.channels.get('somechannel').failAt.values()][0];
+  assert.ok(failed.at > 0 && failed.n === 1);
   assert.ok(hook.retryAfterFailMs <= 4000, 'retry pause ' + hook.retryAfterFailMs);
+});
+
+test('a break with no ad-free version anywhere: each new search waits longer, and the next break starts fresh', async () => {
+  let body = ADS;
+  const { scope, calls } = makeScope([
+    ['https://gql.twitch.tv/gql', tokenReply],
+    ['https://usher.ttvnw.net/', { body: masterFor('x') }],
+    ['https://weaver.hls.ttvnw.net/x-720', () => ({ body })]
+  ]);
+  const hook = workerMain(INIT, H, scope);
+  await (await scope.fetch(USHER)).text();
+  const url = 'https://weaver.hls.ttvnw.net/x-720.m3u8';
+  const gql = () => calls.filter((c) => c.url.includes('gql.twitch.tv')).length;
+  await (await scope.fetch(url)).text();
+  const first = gql();
+  const fail = hook.channels.get('somechannel').failAt;
+  const key = [...fail.keys()][0];
+  fail.get(key).at -= 3500;                 // first pause (3 s) over: one more search
+  await (await scope.fetch(url)).text();
+  assert.equal(fail.get(key).n, 2);
+  const second = gql();
+  assert.ok(second > first);
+  fail.get(key).at -= 3500;                 // second pause is 6 s: not over yet, no new search
+  await (await scope.fetch(url)).text();
+  assert.equal(gql(), second);
+  body = CLEAN('end');                      // break over
+  await (await scope.fetch(url)).text();
+  assert.equal(fail.size, 0);
 });
 
 test('playlists of an older master list are still filtered after Twitch sends a new one', async () => {
