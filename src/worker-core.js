@@ -61,8 +61,8 @@
       }
     } catch (e) { bc = null; }
 
-    // Short notes in the tab's console (F12 > Console, filter "BlockBull") so a missed ad can be explained.
-    // Only on changes: nothing is written while the stream plays normally.
+    // Short notes (in Spanish, the user reads them) in the tab's console (F12 > Console, filter "BlockBull")
+    // so a missed ad can be explained. Only on changes: nothing is written while the stream plays normally.
     var lastNote = '';
     function note(msg) {
       if (msg === lastNote) return;
@@ -124,7 +124,7 @@
         if (seenClientAds.size > 200) seenClientAds.clear();
         seenClientAds.add(id);
         notify('ad-start', login);
-        note((login || '?') + ': client-side ad cue removed');
+        note((login || '?') + ': aviso de anuncio del reproductor quitado');
       });
       return H.stripClientAdMarkers(text);
     }
@@ -213,28 +213,28 @@
         if (!b || now - b.at >= BACKUP_TTL_MS) {
           ch.backups.delete(type);
           var tok = await getToken(login, type);
-          if (!tok) return no('no token');
+          if (!tok) return no('sin permiso de Twitch');
           var mu = new URL(ch.usherUrl);
           mu.searchParams.set('token', tok.value);
           mu.searchParams.set('sig', tok.signature);
           var mr = await timedFetch(mu.href, { credentials: 'omit' });
-          if (!mr.ok) return no('master HTTP ' + mr.status);
+          if (!mr.ok) return no('lista principal HTTP ' + mr.status);
           var vars = H.parseMaster(await timedText(mr), mu.href);
-          if (!vars.length) return no('empty master');
+          if (!vars.length) return no('lista principal vacía');
           b = { variants: vars, at: now };
           ch.backups.set(type, b);
         }
         var pick = H.pickVariant(b.variants, variant);
-        if (!pick) return no('no ' + quality(variant)); // keep the list for other qualities
-        if (!isVideoHost(pick.url)) { ch.backups.delete(type); return no('unknown host'); }
+        if (!pick) return no('no tiene ' + quality(variant)); // keep the list for other qualities
+        if (!isVideoHost(pick.url)) { ch.backups.delete(type); return no('servidor desconocido'); }
         var pr = await timedFetch(pick.url, { credentials: 'omit' });
-        if (!pr.ok) { ch.backups.delete(type); return no('playlist HTTP ' + pr.status); }
+        if (!pr.ok) { ch.backups.delete(type); return no('lista HTTP ' + pr.status); }
         var text = await timedText(pr);
-        if (H.hasAd(text)) { ch.backups.delete(type); return no('has ads too'); } // a new token may come without ads
+        if (H.hasAd(text)) { ch.backups.delete(type); return no('también tiene anuncio'); } // a new token may come without ads
         return H.absolutize(text, pick.url);
       } catch (e) {
         ch.backups.delete(type);
-        return no(e && e.message === 'timeout' ? 'too slow' : 'failed');
+        return no(e && e.message === 'timeout' ? 'tardó demasiado' : 'falló');
       }
     }
 
@@ -280,7 +280,7 @@
         ch.failAt.delete(key);
         return found.text;
       }
-      ch.lastWhy = why.join('; ') || 'no player type to ask';
+      ch.lastWhy = why.join('; ') || 'ninguna versión a la que preguntar';
       var prevFail = ch.failAt.get(key);
       ch.failAt.set(key, { at: Date.now(), n: prevFail ? prevFail.n + 1 : 1 }); // wait longer each time
       return null;
@@ -303,17 +303,17 @@
 
     async function primaryMaster(login, usherUrl, origVariants) {
       var tok = await getToken(login, primaryType);
-      if (!tok) return { reason: 'no token' };
+      if (!tok) return { reason: 'sin permiso de Twitch' };
       var mu = new URL(usherUrl);
       mu.searchParams.set('token', tok.value);
       mu.searchParams.set('sig', tok.signature);
       var r = await timedFetch(mu.href, { credentials: 'omit' });
-      if (!r.ok) return { reason: 'master HTTP ' + r.status };
+      if (!r.ok) return { reason: 'lista principal HTTP ' + r.status };
       var text = await timedText(r);
       var vars = H.parseMaster(text, mu.href);
-      if (!vars.length || !vars.every(function (v) { return isVideoHost(v.url); })) return { reason: 'empty or unknown host' };
+      if (!vars.length || !vars.every(function (v) { return isVideoHost(v.url); })) return { reason: 'vacía o de servidor desconocido' };
       if (!sameRenditions(origVariants, vars)) { // e.g. no 1440p there: keep Twitch's own
-        return { reason: 'other qualities (Twitch: ' + origVariants.map(quality).join(', ') + ')' };
+        return { reason: 'otras calidades (Twitch: ' + origVariants.map(quality).join(', ') + ')' };
       }
       return { text: text, variants: vars };
     }
@@ -324,15 +324,15 @@
       var text = await res.clone().text();
       var variants = H.parseMaster(text, url);
       var usedPrimary = null;
-      var whyNot = !state.ads ? 'filter off' : !primaryType ? 'option off' : !variants.length ? 'empty master'
-        : !tokenShowsAds(url) ? 'Twitch shows this account no ads' : '';
+      var whyNot = !state.ads ? 'filtro apagado' : !primaryType ? 'opción apagada' : !variants.length ? 'lista principal vacía'
+        : !tokenShowsAds(url) ? 'Twitch no pone anuncios a esta cuenta' : '';
       if (!whyNot) {
         try {
-          var alt = await Promise.race([primaryMaster(login, url, variants), wait(PRIMARY_WAIT_MS, { reason: 'too slow' })]);
+          var alt = await Promise.race([primaryMaster(login, url, variants), wait(PRIMARY_WAIT_MS, { reason: 'tardó demasiado' })]);
           if (alt && alt.text) { text = alt.text; variants = alt.variants; usedPrimary = primaryType; } else whyNot = alt.reason;
-        } catch (e) { whyNot = 'failed'; }
+        } catch (e) { whyNot = 'falló'; }
       }
-      note(login + ': playing the ' + (usedPrimary || 'site') + ' version' + (whyNot ? ' (' + primaryType + ' not used: ' + whyNot + ')' : ''));
+      note(login + ': se ve la versión ' + (usedPrimary || 'site') + (whyNot ? ' (' + primaryType + ' no usada: ' + whyNot + ')' : ''));
       // Older lists stay known: the player may keep asking for them after a new master list.
       variants.forEach(function (v) { remember(v.url, { login: login, variant: v }); });
       var prev = channels.get(login);
@@ -356,14 +356,14 @@
       var ch = channels.get(ctx.login);
       if (!ch || !H.hasAd(text)) {
         var live = dropClientAds(text, ctx.login);
-        if (ch && ch.inAd) { ch.inAd = false; ch.leaked = false; ch.failAt.clear(); notify('ad-end', ctx.login); note(ctx.login + ': ad break over'); }
+        if (ch && ch.inAd) { ch.inAd = false; ch.leaked = false; ch.failAt.clear(); notify('ad-end', ctx.login); note(ctx.login + ': fin de la pausa publicitaria'); }
         if (ch) setCover(ch, false, ctx.login);
         return live === text ? res : rebuild(res, live); // no ad: Twitch's own response untouched
       }
       if (!ch.inAd) {
         ch.inAd = true;
         notify('ad-start', ctx.login);
-        note(ctx.login + ': ad break in the ' + (ch.primary || 'site') + ' version, ' + quality(ctx.variant));
+        note(ctx.login + ': pausa publicitaria en la versión ' + (ch.primary || 'site') + ', ' + quality(ctx.variant));
       }
       var search = backupPlaylist(ctx.login, ch, ctx.variant);
       var clean = await Promise.race([search, wait(WAIT_FOR_BACKUP_MS, PENDING)]);
@@ -371,18 +371,18 @@
         // Still searching: hand over the live part only, so the player waits a moment instead of
         // starting the ad. With nothing but ads in the list, wait a bit longer for the search.
         var cut = H.stripAds(text);
-        if (cut.kept > 0) { note(ctx.login + ': holding the ad back while searching'); return rebuild(res, dropClientAds(cut.text, ctx.login)); }
+        if (cut.kept > 0) { note(ctx.login + ': anuncio retenido mientras busca una versión limpia'); return rebuild(res, dropClientAds(cut.text, ctx.login)); }
         clean = await Promise.race([search, wait(HOLD_MAX_MS, PENDING)]);
       }
       if (typeof clean !== 'string') {
         // No ad-free version: keep the video flowing with Twitch's own playlist; the page shows the ad
         // (or hides it if the user chose that).
         ch.leaked = true;
-        note(ctx.login + ': ad shown, no ad-free version: ' + (clean === PENDING ? 'search still running' : (ch.lastWhy || 'waiting before searching again')));
+        note(ctx.login + ': anuncio mostrado, no hay versión sin anuncios: ' + (clean === PENDING ? 'la búsqueda sigue en marcha' : (ch.lastWhy || 'esperando para volver a buscar')));
         setCover(ch, true, ctx.login);
         return passThrough(res, text, ctx.login);
       }
-      note(ctx.login + ': ad replaced with the ' + ch.lastType + ' version');
+      note(ctx.login + ': anuncio cambiado por la versión ' + ch.lastType);
       setCover(ch, false, ctx.login);
       return rebuild(res, dropClientAds(clean, ctx.login));
     }
@@ -408,7 +408,7 @@
         if (orphanAd.size > 50) orphanAd.clear();
         orphanAd.set(url, true);
         notify('ad-start', null);
-        note('ad shown in a playlist not listed in any master list: ' + url.slice(0, 80));
+        note('anuncio mostrado en una lista que no estaba en ninguna lista principal: ' + url.slice(0, 80));
       }
       setCover(orphanCover, true, null);
       return passThrough(res, text, null);
