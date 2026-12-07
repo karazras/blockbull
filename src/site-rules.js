@@ -1,13 +1,28 @@
 /*
  * Per-site switches from the popup's "This site" panel (pure helpers, used by the popup, the
  * settings page, the service worker and the tests). Stored in chrome.storage.local "siteRules":
- *   { "news.example.com": { popups, fonts, media, scripts3p, frames3p, nojs, nocosmetic, block: [domains], allow: [domains] } }
+ *   { "news.example.com": { popups, fonts, media, nojs, nocosmetic, types: { row: 'block'|'allow' },
+ *     block: [domains], allow: [domains] } }
+ * and, for every site at once (advanced mode, "Everywhere" column), in "globalRules": { types, block, allow }.
+ * types rows are uBlock Origin's dynamic filtering rows (TYPE_ROWS). Older entries with
+ * scripts3p/frames3p: true are read as types['3p-script'|'3p-frame'] = 'block'.
  * The worker turns them into dynamic rules (ids from RULE_BASE) and, for "popups", a page script.
  */
 (function (root) {
   'use strict';
   var W = typeof module !== 'undefined' && module.exports ? require('./web-rules.js') : root.TSBWeb;
-  var SWITCHES = ['popups', 'fonts', 'media', 'scripts3p', 'frames3p', 'nojs', 'nocosmetic'];
+  var SWITCHES = ['popups', 'fonts', 'media', 'nojs', 'nocosmetic'];
+  // The switches the popup shows outside advanced mode; two of them are grid rows.
+  var UI_SWITCHES = ['popups', 'fonts', 'media', 'scripts3p', 'frames3p', 'nojs', 'nocosmetic'];
+  var TYPE_SWITCH = { scripts3p: '3p-script', frames3p: '3p-frame' };
+  var TYPE_ROWS = ['3p', 'image', '1p-script', '3p-script', '3p-frame'];
+  var ROW_COND = {
+    '3p': { domainType: 'thirdParty' },
+    image: { resourceTypes: ['image'] },
+    '1p-script': { domainType: 'firstParty', resourceTypes: ['script'] },
+    '3p-script': { domainType: 'thirdParty', resourceTypes: ['script'] },
+    '3p-frame': { domainType: 'thirdParty', resourceTypes: ['sub_frame'] }
+  };
   // "No JavaScript": the browser is told (Content-Security-Policy header) to run no script of the page,
   // as uBlock Origin does. Above every allow rule (lists' "$document" exceptions are 20) so it applies.
   var PRIORITY_NOJS = 29;
@@ -15,9 +30,10 @@
   var MAX_HOSTS = 500;
   var MAX_DOMAINS = 200;
   var RULE_BASE = 10000;
-  // Above list exceptions (10-20) so your choice for a site wins; below "important" list blocks (30).
-  var PRIORITY_BLOCK = 25;
-  var PRIORITY_ALLOW = 26;
+  // Above list rules and exceptions (10-20) so your choices win; below "important" list blocks (30).
+  // More specific wins: this site over every site, a named site over a kind of request; allow over block.
+  var P = { globalType: [21, 22], globalDomain: [23, 24], localType: [25, 26], localDomain: [27, 28] };
+  var NOT_ON = ['twitch.tv']; // rules for every site leave Twitch alone (BlockBull has its own code there)
   var SLD = { co: 1, com: 1, net: 1, org: 1, gov: 1, gob: 1, edu: 1, ac: 1, or: 1, ne: 1, go: 1, mil: 1 };
   var has = Object.prototype.hasOwnProperty;
 
@@ -31,17 +47,44 @@
     return out;
   }
 
-  function cleanEntry(e) {
-    e = e && typeof e === 'object' ? e : {};
+  function cleanTypes(t) {
     var out = {};
-    SWITCHES.forEach(function (k) { out[k] = e[k] === true; });
+    if (!t || typeof t !== 'object') return out;
+    TYPE_ROWS.forEach(function (row) { if (t[row] === 'block' || t[row] === 'allow') out[row] = t[row]; });
+    return out;
+  }
+
+  function cleanLists(e, out) {
     out.block = cleanDomains(e.block);
     out.allow = cleanDomains(e.allow).filter(function (d) { return out.block.indexOf(d) === -1; });
     return out;
   }
 
+  function cleanEntry(e) {
+    e = e && typeof e === 'object' ? e : {};
+    var out = {};
+    SWITCHES.forEach(function (k) { out[k] = e[k] === true; });
+    out.types = cleanTypes(e.types);
+    Object.keys(TYPE_SWITCH).forEach(function (k) { if (e[k] === true && !out.types[TYPE_SWITCH[k]]) out.types[TYPE_SWITCH[k]] = 'block'; });
+    return cleanLists(e, out);
+  }
+
+  // "Everywhere" column: { types, block, allow }
+  function cleanGlobal(g) {
+    g = g && typeof g === 'object' && !Array.isArray(g) ? g : {};
+    return cleanLists(g, { types: cleanTypes(g.types) });
+  }
+
   function isEmpty(e) {
-    return !e.block.length && !e.allow.length && SWITCHES.every(function (k) { return !e[k]; });
+    return !e.block.length && !e.allow.length && !Object.keys(e.types || {}).length && SWITCHES.every(function (k) { return !e[k]; });
+  }
+
+  // Popup switches outside advanced mode (scripts3p/frames3p are the "block" state of their grid row).
+  function switchOn(e, k) { return TYPE_SWITCH[k] ? e.types[TYPE_SWITCH[k]] === 'block' : e[k] === true; }
+  function setSwitch(e, k, on) {
+    if (!TYPE_SWITCH[k]) { e[k] = on === true; return e; }
+    if (on) e.types[TYPE_SWITCH[k]] = 'block'; else delete e.types[TYPE_SWITCH[k]];
+    return e;
   }
 
   function cleanSiteRules(obj) {
@@ -59,9 +102,29 @@
 
   function covers(entry, host) { return host === entry || host.slice(-(entry.length + 1)) === '.' + entry; }
 
+  // Rules for the grid rows and named sites of one column. where = { initiatorDomains } for one site,
+  // { excludedInitiatorDomains } for every site. "3p" leaves out the kinds that have their own setting
+  // in the same column, so the more specific row wins whichever way it points.
+  function columnRules(add, e, where, typeP, domainP, extraTypes) {
+    var own = { image: 'image', '3p-script': 'script', '3p-frame': 'sub_frame' };
+    TYPE_ROWS.forEach(function (row) {
+      var v = e.types[row];
+      if (!v) return;
+      var cond = Object.assign({}, where, JSON.parse(JSON.stringify(ROW_COND[row])));
+      if (row === '3p') {
+        var skip = ['main_frame'].concat(extraTypes || []);
+        Object.keys(own).forEach(function (r) { if (e.types[r]) skip.push(own[r]); });
+        cond.excludedResourceTypes = skip;
+      }
+      add(v === 'allow' ? typeP[1] : typeP[0], v, cond);
+    });
+    if (e.block.length) add(domainP[0], 'block', Object.assign({ requestDomains: e.block.slice() }, where));
+    if (e.allow.length) add(domainP[1], 'allow', Object.assign({ requestDomains: e.allow.slice() }, where));
+  }
+
   // Dynamic rules for every site that has its own settings (sites you switched off are skipped:
-  // nothing is blocked there anyway). popupHosts get the no-popups page script.
-  function compileSiteRules(siteRules, sitesOff) {
+  // nothing is blocked there anyway) and for the "Everywhere" column. popupHosts get the no-popups page script.
+  function compileSiteRules(siteRules, sitesOff, globalRules) {
     var clean = cleanSiteRules(siteRules);
     var off = W.cleanSites(sitesOff);
     var rules = [], popupHosts = [], id = RULE_BASE;
@@ -69,19 +132,15 @@
       var action = Object.assign({ type: type }, extra || {});
       rules.push({ id: id++, priority: priority, action: action, condition: cond });
     }
+    columnRules(add, cleanGlobal(globalRules), { excludedInitiatorDomains: NOT_ON.slice() }, P.globalType, P.globalDomain);
     Object.keys(clean).forEach(function (host) {
       if (off.some(function (s) { return covers(s, host); })) return;
       var e = clean[host];
       var types = [];
       if (e.fonts) types.push('font');
       if (e.media) types.push('media');
-      if (types.length) add(PRIORITY_BLOCK, 'block', { initiatorDomains: [host], resourceTypes: types });
-      var third = [];
-      if (e.scripts3p) third.push('script');
-      if (e.frames3p) third.push('sub_frame');
-      if (third.length) add(PRIORITY_BLOCK, 'block', { initiatorDomains: [host], domainType: 'thirdParty', resourceTypes: third });
-      if (e.block.length) add(PRIORITY_BLOCK, 'block', { initiatorDomains: [host], requestDomains: e.block.slice() });
-      if (e.allow.length) add(PRIORITY_ALLOW, 'allow', { initiatorDomains: [host], requestDomains: e.allow.slice() });
+      if (types.length) add(P.localType[0], 'block', { initiatorDomains: [host], resourceTypes: types });
+      columnRules(add, e, { initiatorDomains: [host] }, P.localType, P.localDomain, types);
       if (e.nojs) {
         // the site's own pages and frames, and any frame shown inside it
         add(PRIORITY_NOJS, 'modifyHeaders', { requestDomains: [host], resourceTypes: ['main_frame', 'sub_frame'] }, { responseHeaders: NOJS_HEADER });
@@ -118,8 +177,9 @@
   }
 
   var api = {
-    SWITCHES: SWITCHES, MAX_HOSTS: MAX_HOSTS, MAX_DOMAINS: MAX_DOMAINS, RULE_BASE: RULE_BASE,
-    cleanSiteRules: cleanSiteRules, cleanEntry: cleanEntry, isEmpty: isEmpty, compileSiteRules: compileSiteRules, entryFor: entryFor,
+    SWITCHES: SWITCHES, UI_SWITCHES: UI_SWITCHES, TYPE_ROWS: TYPE_ROWS, MAX_HOSTS: MAX_HOSTS, MAX_DOMAINS: MAX_DOMAINS, RULE_BASE: RULE_BASE,
+    cleanSiteRules: cleanSiteRules, cleanEntry: cleanEntry, cleanGlobal: cleanGlobal, isEmpty: isEmpty,
+    switchOn: switchOn, setSwitch: setSwitch, compileSiteRules: compileSiteRules, entryFor: entryFor,
     matchPatterns: matchPatterns, siteOf: siteOf
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

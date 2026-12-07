@@ -55,3 +55,44 @@ test('site rules: entryFor finds the settings of a parent domain', () => {
   assert.equal(R.entryFor(rules, 'b.com'), null);
   assert.equal(R.entryFor(rules, 'xa.com'), null);
 });
+
+test('advanced: old scripts3p/frames3p switches become grid rows', () => {
+  const c = R.cleanSiteRules({ 'a.com': { scripts3p: true, frames3p: true } });
+  assert.deepEqual(c['a.com'].types, { '3p-script': 'block', '3p-frame': 'block' });
+  assert.equal('scripts3p' in c['a.com'], false);
+  assert.equal(R.switchOn(c['a.com'], 'scripts3p'), true);
+  R.setSwitch(c['a.com'], 'scripts3p', false);
+  assert.deepEqual(c['a.com'].types, { '3p-frame': 'block' });
+  assert.deepEqual(R.cleanSiteRules({ 'b.com': { types: { image: 'maybe', bogus: 'block' } } }), {});
+});
+
+test('advanced: each row becomes the right condition, this site over every site, sites over kinds', () => {
+  const { rules } = R.compileSiteRules(
+    { 'a.com': { types: { image: 'block', '1p-script': 'allow' }, allow: ['cdn.net'] } }, [],
+    { types: { '3p-script': 'block' }, block: ['ads.net'] });
+  const by = (f) => rules.find(f);
+  const g = by((r) => r.condition.excludedInitiatorDomains && r.condition.resourceTypes);
+  assert.deepEqual(g.condition, { excludedInitiatorDomains: ['twitch.tv'], domainType: 'thirdParty', resourceTypes: ['script'] });
+  const gd = by((r) => r.condition.excludedInitiatorDomains && r.condition.requestDomains);
+  assert.deepEqual(gd.condition, { requestDomains: ['ads.net'], excludedInitiatorDomains: ['twitch.tv'] });
+  const img = by((r) => r.condition.initiatorDomains && r.condition.resourceTypes && r.condition.resourceTypes[0] === 'image');
+  const own = by((r) => r.condition.domainType === 'firstParty');
+  const dom = by((r) => r.condition.initiatorDomains && r.condition.requestDomains);
+  assert.equal(own.action.type, 'allow');
+  assert.ok(g.priority < gd.priority && gd.priority < img.priority && img.priority < own.priority && own.priority < dom.priority);
+  assert.ok(dom.priority < 30, 'stays under important list rules');
+});
+
+test('advanced: "everything from other sites" leaves out kinds set on their own row', () => {
+  const { rules } = R.compileSiteRules({ 'a.com': { fonts: true, types: { '3p': 'block', '3p-script': 'allow' } } }, []);
+  const all = rules.find((r) => r.condition.domainType === 'thirdParty' && !r.condition.resourceTypes);
+  assert.deepEqual(all.condition.excludedResourceTypes, ['main_frame', 'font', 'script']);
+  assert.equal(all.action.type, 'block');
+});
+
+test('advanced: the Everywhere column is cleaned like a site', () => {
+  assert.deepEqual(R.cleanGlobal({ types: { '3p': 'allow', x: 'block' }, block: ['com', 'ads.net'], allow: ['ads.net'] }),
+    { types: { '3p': 'allow' }, block: ['ads.net'], allow: [] });
+  assert.deepEqual(R.cleanGlobal('junk'), { types: {}, block: [], allow: [] });
+  assert.equal(R.compileSiteRules({}, [], null).rules.length, 0);
+});

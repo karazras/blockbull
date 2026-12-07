@@ -178,8 +178,8 @@ var POPUP_SCRIPT_ID = 'bb-no-popups';
 
 async function syncSiteRules() {
   var s = await getSettings();
-  var r = await chrome.storage.local.get(['siteRules', 'sitesOff']);
-  var out = s.web ? TSBSiteRules.compileSiteRules(r.siteRules, r.sitesOff) : { rules: [], popupHosts: [] };
+  var r = await chrome.storage.local.get(['siteRules', 'sitesOff', 'globalRules']);
+  var out = s.web ? TSBSiteRules.compileSiteRules(r.siteRules, r.sitesOff, r.globalRules) : { rules: [], popupHosts: [] };
   var old = (await chrome.declarativeNetRequest.getDynamicRules())
     .map(function (x) { return x.id; })
     .filter(function (id) { return id >= TSBSiteRules.RULE_BASE && id < TSBSiteRules.RULE_BASE + 10000; });
@@ -583,7 +583,7 @@ chrome.storage.onChanged.addListener(function (changes, area) {
   if (area !== 'local') return;
   if (changes.sitesOff) serial(syncSites);
   if (changes.siteRules) siteRulesCache = null;
-  if (changes.siteRules || changes.sitesOff) serial(syncSiteRules);
+  if (changes.siteRules || changes.sitesOff || changes.globalRules) serial(syncSiteRules);
   if (changes.sitesOff || changes.userFilters) serial(function () { return syncScriptlets(false); });
   if (changes.userFilters) { resetCosmetic(); serial(syncUserRules); }
   if (!changes.settings) return;
