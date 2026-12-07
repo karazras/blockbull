@@ -152,3 +152,4 @@ button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible
   min-width: 96px; padding: 3px 8px; border: 1px solid var(--line, #333); border-radius: 6px;
   font: 600 12px/1.6 ui-monospace, Consolas, monospace; text-align: center;
 }
+.sites li small.err { color: var(--brand-soft); }

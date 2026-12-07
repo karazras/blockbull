@@ -29,6 +29,14 @@
       <h3 data-i18n="optRegional"></h3>
       <p class="lead" data-i18n="optRegionalLead"></p>
       <div id="regionalCards"></div>
+      <h3 data-i18n="optCustom"></h3>
+      <p class="lead" data-i18n="optCustomLead"></p>
+      <form id="customForm" class="bar">
+        <input id="customInput" type="text" inputmode="url" data-i18n-placeholder="optCustomPlaceholder" autocomplete="off" spellcheck="false">
+        <button class="primary" id="customAdd" type="submit" data-i18n="optAdd"></button>
+      </form>
+      <ul id="customLists" class="sites"></ul>
+      <p id="customEmpty" class="note" data-i18n="optCustomEmpty" hidden></p>
       <p class="note" data-i18n="optReloadNote"></p>
     </section>
 
@@ -126,6 +134,7 @@
   <script src="../src/web-rules.js"></script>
   <script src="../src/filter-compiler.js"></script>
   <script src="../src/site-rules.js"></script>
+  <script src="../src/custom-lists.js"></script>
   <script src="../src/backup.js"></script>
   <script src="options.js"></script>
 </body>

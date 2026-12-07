@@ -486,6 +486,60 @@
   "gridRow_3pframe": {
     "message": "Other sites’ frames"
   },
+  "optCustom": {
+    "message": "Lists from other sources"
+  },
+  "optCustomLead": {
+    "message": "Paste the address (https://…) of any filter list, as in uBlock Origin. It is downloaded only when you add it or press “Update”. Its blocking and hiding filters are used, but not its page scripts: extensions may not run code downloaded from the internet. Up to 5 lists."
+  },
+  "optCustomPlaceholder": {
+    "message": "https://example.com/list.txt"
+  },
+  "optCustomEmpty": {
+    "message": "No lists added."
+  },
+  "optCustomLoading": {
+    "message": "Downloading the list…"
+  },
+  "optCustomAdded": {
+    "message": "List added"
+  },
+  "optCustomUpdated": {
+    "message": "List updated"
+  },
+  "optCustomRemoved": {
+    "message": "List removed"
+  },
+  "optUpdate": {
+    "message": "Update"
+  },
+  "optCustomDate": {
+    "message": "updated"
+  },
+  "customErr_nothttps": {
+    "message": "Only https:// addresses of a website (not local ones)."
+  },
+  "customErr_httperror": {
+    "message": "The list’s site answered with an error."
+  },
+  "customErr_toobig": {
+    "message": "The list is too big (5 MB max)."
+  },
+  "customErr_nottext": {
+    "message": "That address is a web page, not a filter list."
+  },
+  "customErr_empty": {
+    "message": "The list is empty."
+  },
+  "customErr_network": {
+    "message": "Couldn’t download it. Check the address and your connection."
+  },
+  "customErr_noroom": {
+    "message": "It doesn’t fit completely: the browser limits how many rules an extension can have."
+  },
+  "customErr_toomany": {
+    "message": "You already have 5 lists. Remove one to add another."
+  },
   "siteDomains": {
     "message": "Other sites this page uses"
   },
