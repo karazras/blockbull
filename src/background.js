@@ -584,7 +584,8 @@ setupBadge();
 
 chrome.storage.onChanged.addListener(function (changes, area) {
   if (area === 'sync') {
-    if (changes[BBSync.META]) customSerial(syncPull).catch(function () { /* damaged: ignore */ });
+    // pieces and the summary can arrive in any order: try again on each (syncPull waits for a complete save)
+    if (Object.keys(changes).some(function (k) { return k.indexOf('bbSync') === 0; })) customSerial(syncPull).catch(function () { /* damaged: ignore */ });
     return;
   }
   if (area !== 'local') return;

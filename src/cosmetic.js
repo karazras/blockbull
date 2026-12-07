@@ -82,12 +82,29 @@
   // "No JavaScript on this site": the browser still thinks scripts are on, so it shows <noscript>
   // content as plain text. Show it as the page meant it (like a browser with JavaScript off would).
   // Scripts inside stay inert: parsed ones never run, and the page's header forbids them anyway.
+  // The page's scripts are blocked anyway (CSP header); this also keeps the shown text from carrying any.
+  function cleanNoscript(doc) {
+    var bad = doc.querySelectorAll('script, iframe[srcdoc], object, embed, base, meta[http-equiv]');
+    for (var i = 0; i < bad.length; i++) bad[i].remove();
+    var all = doc.querySelectorAll('*');
+    for (var j = 0; j < all.length; j++) {
+      var el = all[j];
+      for (var k = el.attributes.length - 1; k >= 0; k--) {
+        var name = el.attributes[k].name.toLowerCase(), value = el.attributes[k].value;
+        if (name.indexOf('on') === 0 || name === 'srcdoc' ||
+            (/^(href|src|action|formaction|xlink:href|data)$/.test(name) && /^\s*(javascript|data|vbscript):/i.test(value) &&
+             !/^\s*data:image\//i.test(value))) el.removeAttribute(el.attributes[k].name);
+      }
+    }
+  }
+
   function showNoscript() {
     var list = document.querySelectorAll('noscript');
     for (var i = 0; i < list.length; i++) {
       var ns = list[i], html = ns.textContent;
       if (!html || !ns.parentNode) continue;
       var doc = new DOMParser().parseFromString(html, 'text/html');
+      cleanNoscript(doc);
       var frag = document.createDocumentFragment();
       [doc.head, doc.body].forEach(function (part) {
         while (part && part.firstChild) frag.appendChild(document.adoptNode(part.firstChild));

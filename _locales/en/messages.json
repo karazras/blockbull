@@ -519,6 +519,12 @@
   "customErr_nothttps": {
     "message": "Only https:// addresses of a website (not local ones)."
   },
+  "customErr_redirect": {
+    "message": "The list's address sends you to another one. Paste the final address (open it in a tab to see it)."
+  },
+  "customErr_badlist": {
+    "message": "That list couldn't be read."
+  },
   "customErr_httperror": {
     "message": "The list’s site answered with an error."
   },

@@ -10,7 +10,7 @@
   var MAX_LISTS = 5;
   var MAX_BYTES = 5 * 1024 * 1024;  // one list's text
   var MAX_URL = 2048;
-  var ERRORS = ['', 'not-https', 'http-error', 'too-big', 'not-text', 'empty', 'network', 'no-room'];
+  var ERRORS = ['', 'not-https', 'redirect', 'http-error', 'too-big', 'not-text', 'empty', 'network', 'no-room', 'bad-list'];
   // "!#if" conditions in uBlock lists: we behave like uBlock Origin Lite (Chromium, Manifest V3).
   var ENV = { env_chromium: true, env_mv3: true, ext_ubol: true, cap_user_stylesheet: true };
   var HOSTS_RE = /^(?:0\.0\.0\.0|127\.0\.0\.1|::1?|::)\s+([^\s#]+)/;
@@ -32,7 +32,10 @@
   }
 
   // r = { url (after redirects), status, type (Content-Type), size } -> 'ok' or an error code.
+  // r.redirect: the server sent us elsewhere. Not followed: each hop can't be checked, and a list
+  // could send the download to a computer on your own network. Paste the final address instead.
   function checkListResponse(r) {
+    if (r && r.redirect) return 'redirect';
     if (!r || typeof r.url !== 'string' || r.url.indexOf('https://') !== 0) return 'not-https';
     if (!(r.status >= 200 && r.status < 300)) return 'http-error';
     if (r.size > MAX_BYTES) return 'too-big';
