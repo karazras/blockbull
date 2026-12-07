@@ -61,6 +61,16 @@
       }
     } catch (e) { bc = null; }
 
+    // Short notes in the tab's console (F12 > Console, filter "BlockBull") so a missed ad can be explained.
+    // Only on changes: nothing is written while the stream plays normally.
+    var lastNote = '';
+    function note(msg) {
+      if (msg === lastNote) return;
+      lastNote = msg;
+      try { scope.console.info('[BlockBull] ' + msg); } catch (e) { /* no console */ }
+    }
+    function quality(v) { return v ? (v.height || '?') + 'p' + (v.fps ? Math.round(v.fps) : '') + ' ' + (v.family || v.video || '') : '?'; }
+
     function notify(type, login, on) {
       if (!bc) return;
       try { bc.postMessage({ type: type, tabId: tabId, login: login, on: on === true }); } catch (e) { /* channel closed */ }
@@ -114,6 +124,7 @@
         if (seenClientAds.size > 200) seenClientAds.clear();
         seenClientAds.add(id);
         notify('ad-start', login);
+        note((login || '?') + ': client-side ad cue removed');
       });
       return H.stripClientAdMarkers(text);
     }
@@ -194,35 +205,36 @@
 
     // One player type: its master list (kept a few minutes) -> playlist of the same quality -> clean or not.
     // Resolves with the absolute playlist text when it has no ad, otherwise null.
-    async function tryType(login, ch, variant, type) {
+    async function tryType(login, ch, variant, type, why) {
+      function no(reason) { why.push(type + ': ' + reason); return null; }
       try {
         var now = Date.now();
         var b = ch.backups.get(type);
         if (!b || now - b.at >= BACKUP_TTL_MS) {
           ch.backups.delete(type);
           var tok = await getToken(login, type);
-          if (!tok) return null;
+          if (!tok) return no('no token');
           var mu = new URL(ch.usherUrl);
           mu.searchParams.set('token', tok.value);
           mu.searchParams.set('sig', tok.signature);
           var mr = await timedFetch(mu.href, { credentials: 'omit' });
-          if (!mr.ok) return null;
+          if (!mr.ok) return no('master HTTP ' + mr.status);
           var vars = H.parseMaster(await timedText(mr), mu.href);
-          if (!vars.length) return null;
+          if (!vars.length) return no('empty master');
           b = { variants: vars, at: now };
           ch.backups.set(type, b);
         }
         var pick = H.pickVariant(b.variants, variant);
-        if (!pick) return null; // no rendition in the same format: keep the list for other qualities
-        if (!isVideoHost(pick.url)) { ch.backups.delete(type); return null; }
+        if (!pick) return no('no ' + quality(variant)); // keep the list for other qualities
+        if (!isVideoHost(pick.url)) { ch.backups.delete(type); return no('unknown host'); }
         var pr = await timedFetch(pick.url, { credentials: 'omit' });
-        if (!pr.ok) { ch.backups.delete(type); return null; }
+        if (!pr.ok) { ch.backups.delete(type); return no('playlist HTTP ' + pr.status); }
         var text = await timedText(pr);
-        if (H.hasAd(text)) { ch.backups.delete(type); return null; } // a new token may come without ads
+        if (H.hasAd(text)) { ch.backups.delete(type); return no('has ads too'); } // a new token may come without ads
         return H.absolutize(text, pick.url);
       } catch (e) {
         ch.backups.delete(type);
-        return null;
+        return no(e && e.message === 'timeout' ? 'too slow' : 'failed');
       }
     }
 
@@ -252,21 +264,23 @@
     async function searchBackup(login, ch, variant) {
       var key = failKey(variant);
       var found = null;
+      var why = [];
       // The type that worked last time, if its list is still fresh, is checked alone first (one request).
       var last = ch.lastType && ch.lastType !== ch.primary && ch.backups.get(ch.lastType);
       if (last && Date.now() - last.at < BACKUP_TTL_MS) {
-        var t = await tryType(login, ch, variant, ch.lastType);
+        var t = await tryType(login, ch, variant, ch.lastType, why);
         if (t) found = { type: ch.lastType, text: t };
       }
       if (!found) {
         var types = BACKUP_TYPES.filter(function (x) { return x !== ch.primary && !(last && x === ch.lastType); });
-        found = await bestInOrder(types, types.map(function (x) { return tryType(login, ch, variant, x); }));
+        found = await bestInOrder(types, types.map(function (x) { return tryType(login, ch, variant, x, why); }));
       }
       if (found) {
         ch.lastType = found.type;
         ch.failAt.delete(key);
         return found.text;
       }
+      ch.lastWhy = why.join('; ') || 'no player type to ask';
       var prevFail = ch.failAt.get(key);
       ch.failAt.set(key, { at: Date.now(), n: prevFail ? prevFail.n + 1 : 1 }); // wait longer each time
       return null;
@@ -289,16 +303,18 @@
 
     async function primaryMaster(login, usherUrl, origVariants) {
       var tok = await getToken(login, primaryType);
-      if (!tok) return null;
+      if (!tok) return { reason: 'no token' };
       var mu = new URL(usherUrl);
       mu.searchParams.set('token', tok.value);
       mu.searchParams.set('sig', tok.signature);
       var r = await timedFetch(mu.href, { credentials: 'omit' });
-      if (!r.ok) return null;
+      if (!r.ok) return { reason: 'master HTTP ' + r.status };
       var text = await timedText(r);
       var vars = H.parseMaster(text, mu.href);
-      if (!vars.length || !vars.every(function (v) { return isVideoHost(v.url); })) return null;
-      if (!sameRenditions(origVariants, vars)) return null; // e.g. no 1440p there: keep Twitch's own
+      if (!vars.length || !vars.every(function (v) { return isVideoHost(v.url); })) return { reason: 'empty or unknown host' };
+      if (!sameRenditions(origVariants, vars)) { // e.g. no 1440p there: keep Twitch's own
+        return { reason: 'other qualities (Twitch: ' + origVariants.map(quality).join(', ') + ')' };
+      }
       return { text: text, variants: vars };
     }
 
@@ -308,12 +324,15 @@
       var text = await res.clone().text();
       var variants = H.parseMaster(text, url);
       var usedPrimary = null;
-      if (state.ads && primaryType && variants.length && tokenShowsAds(url)) {
+      var whyNot = !state.ads ? 'filter off' : !primaryType ? 'option off' : !variants.length ? 'empty master'
+        : !tokenShowsAds(url) ? 'Twitch shows this account no ads' : '';
+      if (!whyNot) {
         try {
-          var alt = await Promise.race([primaryMaster(login, url, variants), wait(PRIMARY_WAIT_MS)]);
-          if (alt && alt.text) { text = alt.text; variants = alt.variants; usedPrimary = primaryType; }
-        } catch (e) { /* keep Twitch's own version */ }
+          var alt = await Promise.race([primaryMaster(login, url, variants), wait(PRIMARY_WAIT_MS, { reason: 'too slow' })]);
+          if (alt && alt.text) { text = alt.text; variants = alt.variants; usedPrimary = primaryType; } else whyNot = alt.reason;
+        } catch (e) { whyNot = 'failed'; }
       }
+      note(login + ': playing the ' + (usedPrimary || 'site') + ' version' + (whyNot ? ' (' + primaryType + ' not used: ' + whyNot + ')' : ''));
       // Older lists stay known: the player may keep asking for them after a new master list.
       variants.forEach(function (v) { remember(v.url, { login: login, variant: v }); });
       var prev = channels.get(login);
@@ -337,27 +356,33 @@
       var ch = channels.get(ctx.login);
       if (!ch || !H.hasAd(text)) {
         var live = dropClientAds(text, ctx.login);
-        if (ch && ch.inAd) { ch.inAd = false; ch.leaked = false; ch.failAt.clear(); notify('ad-end', ctx.login); }
+        if (ch && ch.inAd) { ch.inAd = false; ch.leaked = false; ch.failAt.clear(); notify('ad-end', ctx.login); note(ctx.login + ': ad break over'); }
         if (ch) setCover(ch, false, ctx.login);
         return live === text ? res : rebuild(res, live); // no ad: Twitch's own response untouched
       }
-      if (!ch.inAd) { ch.inAd = true; notify('ad-start', ctx.login); }
+      if (!ch.inAd) {
+        ch.inAd = true;
+        notify('ad-start', ctx.login);
+        note(ctx.login + ': ad break in the ' + (ch.primary || 'site') + ' version, ' + quality(ctx.variant));
+      }
       var search = backupPlaylist(ctx.login, ch, ctx.variant);
       var clean = await Promise.race([search, wait(WAIT_FOR_BACKUP_MS, PENDING)]);
       if (clean === PENDING && !ch.leaked) {
         // Still searching: hand over the live part only, so the player waits a moment instead of
         // starting the ad. With nothing but ads in the list, wait a bit longer for the search.
         var cut = H.stripAds(text);
-        if (cut.kept > 0) return rebuild(res, dropClientAds(cut.text, ctx.login));
+        if (cut.kept > 0) { note(ctx.login + ': holding the ad back while searching'); return rebuild(res, dropClientAds(cut.text, ctx.login)); }
         clean = await Promise.race([search, wait(HOLD_MAX_MS, PENDING)]);
       }
       if (typeof clean !== 'string') {
         // No ad-free version: keep the video flowing with Twitch's own playlist; the page shows the ad
         // (or hides it if the user chose that).
         ch.leaked = true;
+        note(ctx.login + ': ad shown, no ad-free version: ' + (clean === PENDING ? 'search still running' : (ch.lastWhy || 'waiting before searching again')));
         setCover(ch, true, ctx.login);
         return passThrough(res, text, ctx.login);
       }
+      note(ctx.login + ': ad replaced with the ' + ch.lastType + ' version');
       setCover(ch, false, ctx.login);
       return rebuild(res, dropClientAds(clean, ctx.login));
     }
@@ -383,6 +408,7 @@
         if (orphanAd.size > 50) orphanAd.clear();
         orphanAd.set(url, true);
         notify('ad-start', null);
+        note('ad shown in a playlist not listed in any master list: ' + url.slice(0, 80));
       }
       setCover(orphanCover, true, null);
       return passThrough(res, text, null);
