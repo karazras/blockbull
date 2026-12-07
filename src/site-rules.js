@@ -24,8 +24,9 @@
     '3p-frame': { domainType: 'thirdParty', resourceTypes: ['sub_frame'] }
   };
   // "No JavaScript": the browser is told (Content-Security-Policy header) to run no script of the page,
-  // as uBlock Origin does. Above every allow rule (lists' "$document" exceptions are 20) so it applies.
-  var PRIORITY_NOJS = 29;
+  // as uBlock Origin does. Above every allow rule (lists' exceptions, "important" 30, your own 21-28)
+  // so nothing can switch it off.
+  var PRIORITY_NOJS = 39;
   var NOJS_HEADER = [{ header: 'content-security-policy', operation: 'append', value: "script-src 'none'" }];
   var MAX_HOSTS = 500;
   var MAX_DOMAINS = 200;
@@ -134,7 +135,7 @@
     }
     columnRules(add, cleanGlobal(globalRules), { excludedInitiatorDomains: NOT_ON.slice() }, P.globalType, P.globalDomain);
     Object.keys(clean).forEach(function (host) {
-      if (off.some(function (s) { return covers(s, host); })) return;
+      if (W.isTwitchHost(host) || off.some(function (s) { return covers(s, host); })) return;
       var e = clean[host];
       var types = [];
       if (e.fonts) types.push('font');

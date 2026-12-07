@@ -519,6 +519,12 @@
   "customErr_nothttps": {
     "message": "Solo se aceptan direcciones https:// de una web (no locales)."
   },
+  "customErr_redirect": {
+    "message": "La dirección de la lista te manda a otra. Pega la dirección final (ábrela en una pestaña para verla)."
+  },
+  "customErr_badlist": {
+    "message": "No se pudo leer esa lista."
+  },
   "customErr_httperror": {
     "message": "La web de la lista respondió con un error."
   },

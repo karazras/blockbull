@@ -37,9 +37,9 @@ async function downloadList(url) {
   var ctl = new AbortController();
   var timer = setTimeout(function () { ctl.abort(); }, FETCH_TIMEOUT_MS);
   try {
-    var res = await fetch(url, { credentials: 'omit', cache: 'no-store', redirect: 'follow', referrerPolicy: 'no-referrer', signal: ctl.signal });
+    var res = await fetch(url, { credentials: 'omit', cache: 'no-store', redirect: 'manual', referrerPolicy: 'no-referrer', signal: ctl.signal });
     var code = BBCustomLists.checkListResponse({
-      url: res.url, status: res.status, type: res.headers.get('content-type'), size: Number(res.headers.get('content-length')) || 0
+      redirect: res.type === 'opaqueredirect' || res.redirected, url: res.url, status: res.status, type: res.headers.get('content-type'), size: Number(res.headers.get('content-length')) || 0
     });
     if (code !== 'ok') throw listError(code);
     // read with a size cap: the announced length can be missing or wrong
@@ -95,7 +95,13 @@ async function customAddOrUpdate(rawUrl) {
     if (entry) { entry.error = e.code; await chrome.storage.local.set({ customLists: lists }); }
     return { ok: false, error: e.code };
   }
-  var compiled = compileList(text);
+  var compiled;
+  try {
+    compiled = compileList(text);
+  } catch (e) {
+    if (entry) { entry.error = 'bad-list'; await chrome.storage.local.set({ customLists: lists }); }
+    return { ok: false, error: 'bad-list' };
+  }
   var data = await getCustomData();
   var used = 0;
   Object.keys(data).forEach(function (u) { if (u !== url) used += JSON.stringify(data[u]).length; });

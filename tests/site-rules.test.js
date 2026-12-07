@@ -40,11 +40,12 @@ test('site rules: helpers', () => {
 });
 
 test('site rules: no JavaScript adds a header that stops the page scripts', () => {
+  assert.deepEqual(R.compileSiteRules({ 'twitch.tv': { nojs: true }, 'www.twitch.tv': { fonts: true } }, []).rules, []);
   const { rules } = R.compileSiteRules({ 'a.com': { nojs: true } }, []);
   const header = [{ header: 'content-security-policy', operation: 'append', value: "script-src 'none'" }];
   assert.deepEqual(rules.map((r) => [r.priority, r.action, r.condition]), [
-    [29, { type: 'modifyHeaders', responseHeaders: header }, { requestDomains: ['a.com'], resourceTypes: ['main_frame', 'sub_frame'] }],
-    [29, { type: 'modifyHeaders', responseHeaders: header }, { initiatorDomains: ['a.com'], resourceTypes: ['sub_frame'] }]
+    [39, { type: 'modifyHeaders', responseHeaders: header }, { requestDomains: ['a.com'], resourceTypes: ['main_frame', 'sub_frame'] }],
+    [39, { type: 'modifyHeaders', responseHeaders: header }, { initiatorDomains: ['a.com'], resourceTypes: ['sub_frame'] }]
   ]);
 });
 

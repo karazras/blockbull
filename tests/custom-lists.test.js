@@ -21,6 +21,8 @@ test('list download: refuses http after redirects, errors, huge files and web pa
   const ok = { url: 'https://a.com/l.txt', status: 200, type: 'text/plain; charset=utf-8', size: 1000 };
   assert.equal(L.checkListResponse(ok), 'ok');
   assert.equal(L.checkListResponse({ ...ok, url: 'http://a.com/l.txt' }), 'not-https');
+  assert.equal(L.checkListResponse({ ...ok, redirect: true }), 'redirect');
+  assert.equal(L.cleanCustomLists([{ url: 'https://a.com/l', error: 'redirect' }])[0].error, 'redirect');
   assert.equal(L.checkListResponse({ ...ok, status: 404 }), 'http-error');
   assert.equal(L.checkListResponse({ ...ok, size: L.MAX_BYTES + 1 }), 'too-big');
   assert.equal(L.checkListResponse({ ...ok, type: 'text/html' }), 'not-text');
