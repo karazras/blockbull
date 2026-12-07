@@ -1,6 +1,6 @@
 /*
  * Settings backup for the settings page: one JSON file with your switches, My filters,
- * sites switched off and per-site settings. Counters are not included.
+ * sites switched off, per-site settings and the advanced "Everywhere" rules. Counters are not included.
  * Importing cleans every field the same way the extension cleans its own storage.
  */
 (function (root) {
@@ -23,11 +23,12 @@
       settings: S.clean(data.settings),
       userFilters: S.cleanUserFilters(data.userFilters),
       sitesOff: W.cleanSites(data.sitesOff),
-      siteRules: R.cleanSiteRules(data.siteRules)
+      siteRules: R.cleanSiteRules(data.siteRules),
+      globalRules: R.cleanGlobal(data.globalRules)
     };
   }
 
-  // -> { settings, userFilters, sitesOff, siteRules } or null when it isn't a BlockBull backup.
+  // -> { settings, userFilters, sitesOff, siteRules, globalRules } or null when it isn't a BlockBull backup.
   function parseBackup(text) {
     if (typeof text !== 'string' || text.length > MAX_BYTES) return null;
     var obj;
@@ -40,7 +41,8 @@
       settings: S.clean(obj.settings),
       userFilters: S.cleanUserFilters(obj.userFilters),
       sitesOff: W.cleanSites(obj.sitesOff).filter(hasDot),
-      siteRules: rules
+      siteRules: rules,
+      globalRules: R.cleanGlobal(obj.globalRules) // older backups have none: clears them
     };
   }
 

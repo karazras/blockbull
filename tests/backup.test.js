@@ -57,3 +57,11 @@ test('a backup cannot switch off a whole ending such as "com"', () => {
   assert.deepEqual(back.sitesOff, ['news.example']);
   assert.deepEqual(Object.keys(back.siteRules), ['a.example']);
 });
+
+test('a backup carries the advanced Everywhere rules', () => {
+  const file = B.makeBackup({ globalRules: { types: { '3p-script': 'block' }, block: ['ads.example'] } }, '1.6.0');
+  const back = B.parseBackup(JSON.stringify(file));
+  assert.deepEqual(back.globalRules, { types: { '3p-script': 'block' }, block: ['ads.example'], allow: [] });
+  const old = B.parseBackup(JSON.stringify({ app: 'BlockBull', format: 1 }));
+  assert.deepEqual(old.globalRules, { types: {}, block: [], allow: [] });
+});

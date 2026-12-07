@@ -157,29 +157,51 @@
     $('sitesEmpty').hidden = list.length > 0;
   }
 
-  // Sites with their own settings (set in the popup's "Settings for this site").
-  function renderSiteRules(rules) {
+  // Sites with their own settings (set in the popup's "Settings for this site"), and the
+  // advanced mode's "Everywhere" rules as the first row.
+  var siteRulesNow = {}, globalNow = TSBSiteRules.cleanGlobal(null);
+
+  // isSite: a site's entry (switches + grid); otherwise the Everywhere column (grid only).
+  function describe(e, isSite) {
+    var parts = !isSite ? [] : TSBSiteRules.UI_SWITCHES.filter(function (k) { return TSBSiteRules.switchOn(e, k); })
+      .map(function (k) { return t('siteSw_' + k); });
+    TSBSiteRules.TYPE_ROWS.forEach(function (row) {
+      var v = e.types[row];
+      if (!v || (isSite && v === 'block' && (row === '3p-script' || row === '3p-frame'))) return; // shown as a switch
+      parts.push(t('gridRow_' + row.replace('-', '')) + ': ' + t(v === 'block' ? 'siteBlock' : 'siteAllow'));
+    });
+    if (e.block.length) parts.push(t('optSumBlocked') + ': ' + e.block.join(', '));
+    if (e.allow.length) parts.push(t('optSumAllowed') + ': ' + e.allow.join(', '));
+    return parts.join(' · ');
+  }
+
+  function renderSiteRules() {
+    var rules = siteRulesNow;
     var ul = $('siteRuleList');
     ul.textContent = '';
     var hosts = Object.keys(rules).sort();
-    hosts.forEach(function (host) {
-      var e = rules[host];
-      var parts = TSBSiteRules.SWITCHES.filter(function (k) { return e[k]; }).map(function (k) { return t('siteSw_' + k); });
-      if (e.block.length) parts.push(t('optSumBlocked') + ': ' + e.block.join(', '));
-      if (e.allow.length) parts.push(t('optSumAllowed') + ': ' + e.allow.join(', '));
+    var rows = hosts.map(function (h) { return { host: h, label: h, e: rules[h] }; });
+    var g = globalNow;
+    if (g.block.length || g.allow.length || Object.keys(g.types).length) rows.unshift({ host: '', label: t('optEverywhere'), e: g });
+    rows.forEach(function (row) {
+      var host = row.host;
       var li = document.createElement('li');
       var what = document.createElement('span');
       what.className = 'what';
       var name = document.createElement('span');
-      name.textContent = host;
+      name.textContent = row.label;
       var small = document.createElement('small');
-      small.textContent = parts.join(' · ');
+      small.textContent = describe(row.e, !!host);
       what.append(name, small);
       var btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'ghost';
       btn.textContent = t('optRemove');
       btn.addEventListener('click', function () {
+        if (!host) {
+          chrome.storage.local.set({ globalRules: TSBSiteRules.cleanGlobal(null) }).then(function () { toast(t('optSiteRuleRemoved')); });
+          return;
+        }
         chrome.storage.local.get('siteRules').then(function (r) {
           var next = TSBSiteRules.cleanSiteRules(r.siteRules);
           delete next[host];
@@ -189,7 +211,7 @@
       li.append(what, btn);
       ul.append(li);
     });
-    $('siteRulesEmpty').hidden = hosts.length > 0;
+    $('siteRulesEmpty').hidden = rows.length > 0;
   }
 
   $('siteForm').addEventListener('submit', function (e) {
@@ -209,7 +231,7 @@
   // ---------- backup ----------
 
   $('exportBtn').addEventListener('click', function () {
-    chrome.storage.local.get(['settings', 'userFilters', 'sitesOff', 'siteRules']).then(function (r) {
+    chrome.storage.local.get(['settings', 'userFilters', 'sitesOff', 'siteRules', 'globalRules']).then(function (r) {
       var file = BBBackup.makeBackup(r, chrome.runtime.getManifest().version);
       var url = URL.createObjectURL(new Blob([JSON.stringify(file, null, 2)], { type: 'application/json' }));
       var a = document.createElement('a');
@@ -278,6 +300,10 @@
   }
   window.addEventListener('scroll', markNav, { passive: true });
 
+  $('advanced').addEventListener('change', function () {
+    saveSettings({ advanced: $('advanced').checked }).then(function () { toast(t('optSaved')); });
+  });
+
   // ---------- keyboard shortcuts ----------
 
   function renderShortcuts() {
@@ -304,7 +330,7 @@
   // ---------- load ----------
 
   Promise.all([
-    chrome.storage.local.get(['settings', 'stats', 'sitesOff', 'userFilters', 'siteRules']),
+    chrome.storage.local.get(['settings', 'stats', 'sitesOff', 'userFilters', 'siteRules', 'globalRules']),
     fetch('../rules/lists.json').then(function (r) { return r.json(); }).catch(function () { return []; })
   ]).then(function (res) {
     var r = res[0];
@@ -315,7 +341,10 @@
     renderLists();
     analyze();
     renderSites(TSBWeb.cleanSites(r.sitesOff));
-    renderSiteRules(TSBSiteRules.cleanSiteRules(r.siteRules));
+    siteRulesNow = TSBSiteRules.cleanSiteRules(r.siteRules);
+    globalNow = TSBSiteRules.cleanGlobal(r.globalRules);
+    renderSiteRules();
+    $('advanced').checked = settings.advanced;
     renderTwitch(r.stats);
     markNav();
   });
@@ -327,7 +356,10 @@
       renderLists();
     }
     if (changes.sitesOff) renderSites(TSBWeb.cleanSites(changes.sitesOff.newValue));
-    if (changes.siteRules) renderSiteRules(TSBSiteRules.cleanSiteRules(changes.siteRules.newValue));
+    if (changes.siteRules) siteRulesNow = TSBSiteRules.cleanSiteRules(changes.siteRules.newValue);
+    if (changes.globalRules) globalNow = TSBSiteRules.cleanGlobal(changes.globalRules.newValue);
+    if (changes.siteRules || changes.globalRules) renderSiteRules();
+    if (changes.settings) $('advanced').checked = settings.advanced;
     if (changes.settings || changes.stats) {
       chrome.storage.local.get('stats').then(function (s) { renderTwitch(s.stats); });
     }

@@ -444,6 +444,48 @@
   "optShortcutNone": {
     "message": "sin asignar"
   },
+  "optAdvanced": {
+    "message": "Modo avanzado"
+  },
+  "optAdvancedHint": {
+    "message": "En «Ajustes de esta web» aparece una tabla como la de uBlock Origin: bloquea o permite cada tipo de cosa (imágenes, scripts, marcos…) y cada una de las otras webs, solo en esa web o en todas."
+  },
+  "optEverywhere": {
+    "message": "Todas las webs (modo avanzado)"
+  },
+  "gridAll": {
+    "message": "Todas"
+  },
+  "gridAllTitle": {
+    "message": "En todas las webs"
+  },
+  "gridHere": {
+    "message": "Aquí"
+  },
+  "gridHereTitle": {
+    "message": "Solo en esta web"
+  },
+  "gridHint": {
+    "message": "Toca una casilla: gris = sin regla, rojo = bloquear, verde = permitir. Una fila de una web manda sobre una fila de un tipo, y «Aquí» manda sobre «Todas»."
+  },
+  "gridNone": {
+    "message": "Sin regla"
+  },
+  "gridRow_3p": {
+    "message": "Todo lo de otras webs"
+  },
+  "gridRow_image": {
+    "message": "Imágenes"
+  },
+  "gridRow_1pscript": {
+    "message": "Scripts de la propia web"
+  },
+  "gridRow_3pscript": {
+    "message": "Scripts de otras webs"
+  },
+  "gridRow_3pframe": {
+    "message": "Marcos de otras webs"
+  },
   "siteDomains": {
     "message": "Otras webs que usa esta página"
   },
@@ -466,7 +508,7 @@
     "message": "Webs con ajustes propios"
   },
   "optSiteRulesLead": {
-    "message": "Se configuran en la ventanita de BlockBull, en «Ajustes de esta web»: ventanas emergentes, fuentes, vídeo, scripts y marcos de otras webs, y las webs que bloqueaste o permitiste allí."
+    "message": "Se configuran en la ventanita de BlockBull, en «Ajustes de esta web»: ventanas emergentes, fuentes, vídeo, scripts y marcos de otras webs, JavaScript, ocultar elementos, y las webs que bloqueaste o permitiste allí."
   },
   "optSiteRulesEmpty": {
     "message": "Ninguna todavía."

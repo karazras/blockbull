@@ -444,6 +444,48 @@
   "optShortcutNone": {
     "message": "not set"
   },
+  "optAdvanced": {
+    "message": "Advanced mode"
+  },
+  "optAdvancedHint": {
+    "message": "“Settings for this site” shows a table like uBlock Origin’s: block or allow each kind of request (images, scripts, frames…) and each other site, on that site only or on every site."
+  },
+  "optEverywhere": {
+    "message": "Every site (advanced mode)"
+  },
+  "gridAll": {
+    "message": "All"
+  },
+  "gridAllTitle": {
+    "message": "On every site"
+  },
+  "gridHere": {
+    "message": "Here"
+  },
+  "gridHereTitle": {
+    "message": "On this site only"
+  },
+  "gridHint": {
+    "message": "Tap a box: grey = no rule, red = block, green = allow. A row for a site beats a row for a kind, and “Here” beats “All”."
+  },
+  "gridNone": {
+    "message": "No rule"
+  },
+  "gridRow_3p": {
+    "message": "Everything from other sites"
+  },
+  "gridRow_image": {
+    "message": "Images"
+  },
+  "gridRow_1pscript": {
+    "message": "The site’s own scripts"
+  },
+  "gridRow_3pscript": {
+    "message": "Other sites’ scripts"
+  },
+  "gridRow_3pframe": {
+    "message": "Other sites’ frames"
+  },
   "siteDomains": {
     "message": "Other sites this page uses"
   },
@@ -466,7 +508,7 @@
     "message": "Sites with their own settings"
   },
   "optSiteRulesLead": {
-    "message": "Set in the BlockBull popup, under “Settings for this site”: pop-ups, fonts, video, other sites' scripts and frames, and other sites you blocked or allowed there."
+    "message": "Set in the BlockBull popup, under “Settings for this site”: pop-ups, fonts, video, other sites' scripts and frames, JavaScript, hiding elements, and other sites you blocked or allowed there."
   },
   "optSiteRulesEmpty": {
     "message": "None yet."

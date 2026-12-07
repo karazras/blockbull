@@ -36,9 +36,19 @@
   <details class="site-panel" id="sitePanel" hidden>
     <summary><span data-i18n="sitePanel"></span><span class="badge" id="siteCount" hidden></span></summary>
     <div id="siteSwitches"></div>
-    <p class="group" data-i18n="siteDomains"></p>
+    <p class="group" id="domainsTitle" data-i18n="siteDomains"></p>
     <ul class="domains" id="domains"></ul>
     <p class="hint" id="domainsEmpty" data-i18n="siteDomainsEmpty" hidden></p>
+    <div class="grid-wrap" id="gridWrap" hidden>
+      <table class="grid">
+        <thead><tr><th></th>
+          <th data-i18n="gridAll" data-i18n-title="gridAllTitle"></th>
+          <th data-i18n="gridHere" data-i18n-title="gridHereTitle"></th>
+        </tr></thead>
+        <tbody id="grid"></tbody>
+      </table>
+      <p class="hint" data-i18n="gridHint"></p>
+    </div>
     <div class="apply" id="applyBar" hidden>
       <span data-i18n="siteReload"></span>
       <button class="link" id="reloadTab" type="button" data-i18n="btnReload"></button>
