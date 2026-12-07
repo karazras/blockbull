@@ -623,5 +623,68 @@
   },
   "optNoRoom": {
     "message": "The browser has no room for this list's rules. Switch another list off and try again."
+  },
+  "optKeepPlaying": {
+    "message": "Keep full quality in the background"
+  },
+  "optKeepPlayingHint": {
+    "message": "When you switch tabs, Twitch lowers the quality or pauses the video. With this on, it thinks the tab is still in view."
+  },
+  "optAutoStart": {
+    "message": "Press “Start watching” for me"
+  },
+  "optAutoStartHint": {
+    "message": "Some streams start behind a content warning. BlockBull presses the button for you."
+  },
+  "optAutoMature": {
+    "message": "Accept the 18+ warning for me"
+  },
+  "optAutoMatureHint": {
+    "message": "Only switch this on if you are an adult. It presses the button on streams for adults."
+  },
+  "historyTitle": {
+    "message": "Recent ad breaks"
+  },
+  "historyEmpty": {
+    "message": "Nothing yet. What BlockBull did in each Twitch ad break shows up here."
+  },
+  "dropsLeft": {
+    "message": "min to the drop"
+  },
+  "dropsReady": {
+    "message": "ready to claim"
+  },
+  "dropsUpdated": {
+    "message": "Updated at"
+  },
+  "logTitle": {
+    "message": "This tab’s log"
+  },
+  "logEmpty": {
+    "message": "Nothing blocked yet. Reload the page to see it from the start."
+  },
+  "logDevOnly": {
+    "message": "The browser only shows blocked addresses to extensions loaded in developer mode."
+  },
+  "btnClear": {
+    "message": "Clear"
+  },
+  "logBlocked": {
+    "message": "Blocked"
+  },
+  "logAllowed": {
+    "message": "Allowed"
+  },
+  "logCleaned": {
+    "message": "Cleaned"
+  },
+  "logMine": {
+    "message": "My filters and added lists"
+  },
+  "logSite": {
+    "message": "Site settings"
+  },
+  "noteEmbed": {
+    "message": "Player on another site"
   }
 }

@@ -9,7 +9,9 @@
   // Regional lists, by the browser language that switches them on at install ("es" is already in "ads").
   var REGIONAL = { de: 'germany', fr: 'france', it: 'italy', pt: 'portuguese', nl: 'dutch', pl: 'polish' };
   var REGIONAL_IDS = Object.keys(REGIONAL).map(function (k) { return REGIONAL[k]; });
-  var DEFAULTS = { ads: true, coverAds: false, web: true, drops: true, intervalMin: 15, lists: LISTS, advanced: false };
+  var DEFAULTS = { ads: true, coverAds: false, web: true, drops: true, intervalMin: 15, lists: LISTS, advanced: false,
+    keepPlaying: true, autoStart: true, autoMature: false };
+  var TWITCH_SWITCHES = ['keepPlaying', 'autoStart', 'autoMature'];
   var INTERVALS = [5, 10, 15, 30, 60];
   var MAX_USER_FILTERS = 100000; // characters in "My filters"
 
@@ -22,7 +24,7 @@
 
   function clean(s) {
     s = s && typeof s === 'object' ? s : {};
-    return {
+    var out = {
       ads: typeof s.ads === 'boolean' ? s.ads : DEFAULTS.ads,
       // a Twitch ad that couldn't be removed: false = let it play, true = cover and mute it
       coverAds: typeof s.coverAds === 'boolean' ? s.coverAds : DEFAULTS.coverAds,
@@ -32,6 +34,10 @@
       advanced: typeof s.advanced === 'boolean' ? s.advanced : DEFAULTS.advanced, // popup grid (uBlock's "advanced user")
       lists: cleanLists(s.lists)
     };
+    // Twitch extras: keep playing in a background tab, press "Start watching"
+    // on content warnings, accept the 18+ warning (off unless chosen)
+    TWITCH_SWITCHES.forEach(function (k) { out[k] = typeof s[k] === 'boolean' ? s[k] : DEFAULTS[k]; });
+    return out;
   }
 
   function enabledLists(s) {
@@ -50,7 +56,7 @@
   }
 
   var api = {
-    DEFAULTS: DEFAULTS, INTERVALS: INTERVALS, LIST_IDS: LIST_IDS, REGIONAL_IDS: REGIONAL_IDS, MAX_USER_FILTERS: MAX_USER_FILTERS,
+    DEFAULTS: DEFAULTS, TWITCH_SWITCHES: TWITCH_SWITCHES, INTERVALS: INTERVALS, LIST_IDS: LIST_IDS, REGIONAL_IDS: REGIONAL_IDS, MAX_USER_FILTERS: MAX_USER_FILTERS,
     clean: clean, enabledLists: enabledLists, listForLanguage: listForLanguage, cleanUserFilters: cleanUserFilters
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

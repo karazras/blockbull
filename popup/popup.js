@@ -9,6 +9,10 @@
   var siteRules = {};      // all sites' own settings (chrome.storage.local "siteRules")
   var globalRules = TSBSiteRules.cleanGlobal(null); // advanced mode's "All" column ("globalRules")
   var pageDomains = null;  // { host: requests } other sites this page loaded from
+  var notes = [];          // Twitch ad history ("twitchNotes"), newest first
+  var dropsProgress = null; // { at, items } read from the drops inventory ("dropsProgress")
+  var logItems = [];       // what the rules did in this tab (session storage "log:<tabId>")
+  var HAS_LOG = !!(chrome.declarativeNetRequest && chrome.declarativeNetRequest.onRuleMatchedDebug);
 
   document.documentElement.lang = chrome.i18n.getUILanguage().split('-')[0];
   Array.prototype.forEach.call(document.querySelectorAll('[data-i18n]'), function (el) {
@@ -77,6 +81,86 @@
     $('webInfo').textContent = nLists + ' ' + t(nLists === 1 ? 'popupListOne' : 'popupListMany');
     $('adsInfo').textContent = (Number(stats.ads) || 0) + ' ' + t('statSkipped');
     $('dropsInfo').textContent = (Number(stats.drops) || 0) + ' ' + t('statClaimed');
+    renderHistory();
+    renderDrops();
+    renderLog(state);
+  }
+
+  // ---------- ad history, drops progress, request log ----------
+
+  function hhmm(ms) {
+    return new Date(ms).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  }
+
+  function li(cls) { var el = document.createElement('li'); if (cls) el.className = cls; return el; }
+  function span(cls, text, tag) { var el = document.createElement(tag || 'span'); el.className = cls; el.textContent = text; return el; }
+
+  function renderHistory() {
+    var list = TSBTools.cleanNotes(notes);
+    var ul = $('history');
+    ul.textContent = '';
+    list.forEach(function (n) {
+      var el = li();
+      el.appendChild(span('meta', hhmm(n.t), 'time'));
+      el.appendChild(document.createTextNode(n.text));
+      ul.appendChild(el);
+    });
+    $('historyEmpty').hidden = list.length > 0;
+  }
+
+  function renderDrops() {
+    var box = $('dropsProgress');
+    var items = dropsProgress && TSBTools.cleanDropsProgress(dropsProgress.items);
+    box.hidden = !settings.drops || !items || !items.length;
+    box.textContent = '';
+    if (box.hidden) return;
+    items.forEach(function (d) {
+      var row = document.createElement('div');
+      row.className = 'drop';
+      row.appendChild(span('', d.campaign || d.drop, 'b'));
+      var pct = Math.floor(d.cur * 100 / d.req);
+      var left = d.req - d.cur;
+      var line = (d.drop && d.drop !== d.campaign ? d.drop + ' · ' : '') + (d.game ? d.game + ' · ' : '') +
+        pct + ' % · ' + (left > 0 ? left + ' ' + t('dropsLeft') : t('dropsReady'));
+      row.appendChild(span('', line, 'small'));
+      var bar = document.createElement('progress');
+      bar.max = d.req; bar.value = d.cur;
+      row.appendChild(bar);
+      box.appendChild(row);
+    });
+    var at = new Date(Number(dropsProgress.at) || 0).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    box.appendChild(span('when', t('dropsUpdated') + ' ' + at, 'p'));
+  }
+
+  function listName(id) {
+    if (id === '_dynamic') return t('logMine');
+    if (id === '_session') return t('logSite');
+    return chrome.i18n.getMessage('list_' + id) || id;
+  }
+
+  function renderLog(state) {
+    var panel = $('logPanel');
+    panel.hidden = state !== 'on' && state !== 'off';
+    if (panel.hidden) return;
+    var ul = $('log');
+    ul.textContent = '';
+    var kinds = { block: t('logBlocked'), allow: t('logAllowed'), clean: t('logCleaned') };
+    logItems.slice(0, TSBTools.MAX_LOG).forEach(function (e) {
+      if (!e || typeof e.url !== 'string') return;
+      var kind = kinds[e.kind] ? e.kind : 'block';
+      var el = li(kind);
+      el.appendChild(span('meta', hhmm(Number(e.t) || 0), 'time'));
+      el.appendChild(span('kind', kinds[kind]));
+      el.appendChild(span('meta', listName(String(e.list || '')) + (e.type ? ' · ' + e.type : '')));
+      el.appendChild(span('url', e.url));
+      ul.appendChild(el);
+    });
+    var n = ul.children.length;
+    $('logCount').hidden = !n;
+    $('logCount').textContent = String(n);
+    $('logEmpty').hidden = !HAS_LOG || n > 0;
+    $('logDev').hidden = HAS_LOG;
+    $('logBar').hidden = !n;
   }
 
   // ---------- settings for this site ----------
@@ -312,12 +396,14 @@
   // ---------- load ----------
 
   Promise.all([
-    chrome.storage.local.get(['settings', 'stats', 'sitesOff', 'siteRules', 'globalRules']),
+    chrome.storage.local.get(['settings', 'stats', 'sitesOff', 'siteRules', 'globalRules', 'twitchNotes', 'dropsProgress']),
     chrome.tabs.query({ active: true, currentWindow: true }).catch(function () { return []; })
   ]).then(function (res) {
     var r = res[0], tab = res[1] && res[1][0];
     settings = TSBSettings.clean(r.settings);
     stats = r.stats || stats;
+    notes = r.twitchNotes || [];
+    dropsProgress = r.dropsProgress || null;
     siteRules = TSBSiteRules.cleanSiteRules(r.siteRules);
     globalRules = TSBSiteRules.cleanGlobal(r.globalRules);
     var u = null;
@@ -332,13 +418,34 @@
     render();
     loadCount();
     readPageDomains();
+    loadLog();
   });
 
+  function logKey() { return 'log:' + site.tabId; }
+  function loadLog() {
+    if (site.tabId === null) return;
+    chrome.storage.session.get(logKey()).then(function (r) {
+      logItems = Array.isArray(r[logKey()]) ? r[logKey()] : [];
+      renderLog(heroState());
+    }).catch(function () { /* no session storage */ });
+  }
+
   chrome.storage.onChanged.addListener(function (changes, area) {
+    if (area === 'session' && site.tabId !== null && changes[logKey()]) {
+      logItems = changes[logKey()].newValue || [];
+      renderLog(heroState());
+      return;
+    }
     if (area !== 'local') return;
     if (changes.stats) stats = changes.stats.newValue || stats;
     if (changes.settings) settings = TSBSettings.clean(changes.settings.newValue);
-    if (changes.stats || changes.settings) render();
+    if (changes.twitchNotes) notes = changes.twitchNotes.newValue || [];
+    if (changes.dropsProgress) dropsProgress = changes.dropsProgress.newValue || null;
+    if (changes.stats || changes.settings || changes.twitchNotes || changes.dropsProgress) render();
+  });
+
+  $('logClear').addEventListener('click', function () {
+    chrome.runtime.sendMessage({ type: 'log-clear', tabId: site.tabId }).catch(function () { /* worker asleep */ });
   });
 
   // ---------- actions ----------

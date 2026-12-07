@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "__MSG_extName__",
   "short_name": "BlockBull",
-  "version": "1.6.0",
+  "version": "1.7.0",
   "description": "__MSG_extDesc__",
   "default_locale": "en",
   "minimum_chrome_version": "121",
@@ -10,6 +10,7 @@
     "storage",
     "alarms",
     "declarativeNetRequest",
+    "declarativeNetRequestFeedback",
     "scripting",
     "activeTab",
     "contextMenus"
@@ -103,26 +104,32 @@
   "content_scripts": [
     {
       "matches": [
-        "https://www.twitch.tv/*"
+        "https://www.twitch.tv/*",
+        "https://player.twitch.tv/*"
       ],
       "js": [
         "src/hls-utils.js",
         "src/worker-core.js",
+        "src/twitch-tools.js",
         "src/main-world.js"
       ],
       "run_at": "document_start",
+      "all_frames": true,
       "world": "MAIN"
     },
     {
       "matches": [
-        "https://www.twitch.tv/*"
+        "https://www.twitch.tv/*",
+        "https://player.twitch.tv/*"
       ],
       "js": [
         "src/settings.js",
         "src/bridge.js",
+        "src/twitch-page.js",
         "src/drops.js"
       ],
-      "run_at": "document_start"
+      "run_at": "document_start",
+      "all_frames": true
     },
     {
       "matches": [

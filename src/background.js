@@ -8,7 +8,7 @@
  * into dynamic rules and extra hiding selectors.
  */
 importScripts('settings.js', 'web-rules.js', 'filter-compiler.js', 'site-rules.js', 'custom-lists.js', 'bg-custom-lists.js',
-  'backup.js', 'sync-data.js', 'bg-sync.js');
+  'backup.js', 'sync-data.js', 'bg-sync.js', 'twitch-tools.js');
 
 var INVENTORY_URL = 'https://www.twitch.tv/drops/inventory?tsb=auto';
 var TWITCH_TABS = 'https://www.twitch.tv/*';
@@ -37,6 +37,8 @@ function parse(url) {
 }
 
 function isTwitch(u) { return !!u && u.protocol === 'https:' && u.hostname === 'www.twitch.tv'; }
+// Twitch's player inside other sites (an iframe) runs the same ad filter
+function isTwitchPlayer(u) { return !!u && u.protocol === 'https:' && u.hostname === 'player.twitch.tv'; }
 
 function isChannel(url) {
   var u = parse(url);
@@ -623,7 +625,9 @@ chrome.alarms.onAlarm.addListener(function (a) {
 
 chrome.runtime.onMessage.addListener(function (msg, sender, sendResponse) {
   if (sender.id !== chrome.runtime.id || !msg || typeof msg !== 'object') return false;
-  var fromTwitch = !!sender.tab && isTwitch(parse(sender.url || sender.tab.url));
+  var senderUrl = parse(sender.url || (sender.tab && sender.tab.url));
+  var fromTwitch = !!sender.tab && isTwitch(senderUrl);
+  var fromPlayer = !!sender.tab && (fromTwitch || isTwitchPlayer(senderUrl));
   var fromPopup = !sender.tab && typeof sender.url === 'string' && sender.url.indexOf(chrome.runtime.getURL('')) === 0;
   // the settings page opens in a tab, so it has sender.tab; only that exact page counts
   var fromSettings = typeof sender.url === 'string' && sender.url.split(/[?#]/)[0] === chrome.runtime.getURL('options/options.html');
@@ -636,9 +640,23 @@ chrome.runtime.onMessage.addListener(function (msg, sender, sendResponse) {
     onCssTokens(sender, msg.tokens).catch(function () { /* ignore */ });
     return false;
   }
-  if (msg.type === 'stat' && fromTwitch && (msg.kind === 'ad' || msg.kind === 'drop')) {
+  if (msg.type === 'stat' && ((fromPlayer && msg.kind === 'ad') || (fromTwitch && msg.kind === 'drop'))) {
     bump(msg.kind === 'ad' ? 'ads' : 'drops');
     return false;
+  }
+  if (msg.type === 'note' && fromPlayer && typeof msg.text === 'string' && noteAllowed(sender.tab.id)) {
+    addTwitchNote((fromTwitch ? '' : uiText('noteEmbed') + ': ') + msg.text);
+    return false;
+  }
+  if (msg.type === 'drops-progress' && fromTwitch && isInventory(sender.url) && Array.isArray(msg.items)) {
+    chrome.storage.local.set({ dropsProgress: { at: Date.now(), items: TSBTools.cleanDropsProgress(msg.items) } })
+      .catch(function () { /* storage full: skip */ });
+    return false;
+  }
+  if (msg.type === 'log-clear' && fromPopup && typeof msg.tabId === 'number') {
+    logSerial(function () { return chrome.storage.session.remove('log:' + msg.tabId); })
+      .then(function () { sendResponse({ ok: true }); });
+    return true;
   }
   if (msg.type === 'drops-done' && fromTwitch) {
     serial(function () { return closeAutoTab(sender.tab.id); });
@@ -700,4 +718,99 @@ chrome.runtime.onMessage.addListener(function (msg, sender, sendResponse) {
     return true;
   }
   return false;
+});
+
+// ---------- Twitch ad history ----------
+// Page scripts on Twitch can post notes too: at most 20 a minute per tab, whatever the frame.
+var noteTimes = new Map(); // tabId -> times of the last notes
+function noteAllowed(tabId) {
+  var now = Date.now();
+  var list = (noteTimes.get(tabId) || []).filter(function (x) { return now - x < 60000; });
+  if (list.length >= 20) { noteTimes.set(tabId, list); return false; }
+  list.push(now);
+  noteTimes.set(tabId, list);
+  return true;
+}
+function uiText(key) { return chrome.i18n.getMessage(key) || key; }
+// The notes the Twitch filter writes in the tab's console, kept for the popup (newest first, 20 at most).
+function addTwitchNote(text) {
+  return serial(async function () {
+    var r = await chrome.storage.local.get('twitchNotes');
+    await chrome.storage.local.set({ twitchNotes: TSBTools.addNote(r.twitchNotes, text, Date.now()) });
+  });
+}
+
+// ---------- request log ----------
+// What the rules did on each tab: blocked, let through or cleaned, with the address. The browser only
+// reports this to extensions loaded in developer mode (onRuleMatchedDebug); elsewhere the popup says so.
+// Kept in session storage (memory only, gone when the browser closes), 100 entries per tab.
+var logBuf = new Map();   // tabId -> [match info] not written yet
+var logTimer = 0;
+var logQueue = Promise.resolve();
+var staticAllow = null;   // promise of { rulesetId: Set(rule ids that let requests through) }
+var dynamicAllow = null;  // { at, sets } for "My filters", site settings and lists added by address
+var MAX_LOG_BUF = 200;
+
+function logSerial(fn) {
+  var run = logQueue.then(fn);
+  logQueue = run.catch(function () { /* keep going */ });
+  return run;
+}
+
+function allowSets() {
+  if (!staticAllow) {
+    staticAllow = fetch(chrome.runtime.getURL('rules/allow-ids.json')).then(function (r) { return r.json(); }).then(function (o) {
+      var sets = {};
+      Object.keys(o || {}).forEach(function (id) { sets[id] = new Set(Array.isArray(o[id]) ? o[id] : []); });
+      return sets;
+    }).catch(function () { return {}; });
+  }
+  return staticAllow;
+}
+
+async function dynamicAllowSets() {
+  if (dynamicAllow && Date.now() - dynamicAllow.at < 10000) return dynamicAllow.sets;
+  function allowIds(rules) {
+    return new Set(rules.filter(function (r) { return r.action && /^allow/.test(r.action.type); }).map(function (r) { return r.id; }));
+  }
+  var res = await Promise.all([
+    chrome.declarativeNetRequest.getDynamicRules().catch(function () { return []; }),
+    chrome.declarativeNetRequest.getSessionRules().catch(function () { return []; })
+  ]);
+  dynamicAllow = { at: Date.now(), sets: { _dynamic: allowIds(res[0]), _session: allowIds(res[1]) } };
+  return dynamicAllow.sets;
+}
+
+async function flushLog() {
+  logTimer = 0;
+  var batch = logBuf;
+  logBuf = new Map();
+  var sets = Object.assign({}, await allowSets(), await dynamicAllowSets());
+  var now = Date.now();
+  for (var [tabId, infos] of batch) {
+    var key = 'log:' + tabId;
+    var entries = infos.map(function (i) { return TSBTools.logEntry(i, sets[i.rule && i.rule.rulesetId], now); });
+    var r = await chrome.storage.session.get(key);
+    var out = {};
+    out[key] = TSBTools.pushLog(r[key], entries);
+    await chrome.storage.session.set(out);
+  }
+}
+
+if (chrome.declarativeNetRequest.onRuleMatchedDebug) {
+  chrome.declarativeNetRequest.onRuleMatchedDebug.addListener(function (info) {
+    var tabId = info && info.request && info.request.tabId;
+    if (typeof tabId !== 'number' || tabId < 0) return;
+    var list = logBuf.get(tabId) || [];
+    if (list.length >= MAX_LOG_BUF) list.shift();
+    list.push(info);
+    logBuf.set(tabId, list);
+    if (!logTimer) logTimer = setTimeout(function () { logSerial(flushLog); }, 1000);
+  });
+}
+
+chrome.tabs.onRemoved.addListener(function (tabId) {
+  logBuf.delete(tabId);
+  noteTimes.delete(tabId);
+  logSerial(function () { return chrome.storage.session.remove('log:' + tabId); });
 });
