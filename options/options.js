@@ -369,6 +369,45 @@
     customAction('custom-add', url, 'optCustomAdded', $('customAdd')).then(function (ok) { if (ok) $('customInput').value = ''; });
   });
 
+  // ---------- sync between computers ----------
+
+  function syncMsg(type, mode) {
+    return chrome.runtime.sendMessage({ type: type, mode: mode }).catch(function () { return null; });
+  }
+
+  function renderSync(st) {
+    if (!st) return;
+    $('syncOn').checked = st.on;
+    var info = '';
+    if (st.on && st.error === 'too-big') info = t('optSyncTooBig');
+    else if (st.on && st.at) info = t('optSyncLast') + ' ' + new Date(st.at).toLocaleString(chrome.i18n.getUILanguage());
+    $('syncInfo').textContent = info;
+  }
+
+  function syncTurnOn(mode) {
+    $('syncAsk').hidden = true;
+    syncMsg('sync-enable', mode).then(function (st) { renderSync(st); toast(t(st ? 'optSyncOn' : 'optImportBad')); });
+  }
+
+  $('syncOn').addEventListener('change', function () {
+    if (!$('syncOn').checked) {
+      $('syncAsk').hidden = true;
+      syncMsg('sync-disable').then(function (st) { renderSync(st); toast(t('optSyncOff')); });
+      return;
+    }
+    $('syncOn').checked = false; // on once you choose, if the account already has settings
+    syncMsg('sync-status').then(function (st) {
+      if (st && st.remoteAt) {
+        $('syncAskText').textContent = t('optSyncAsk') + ' ' + new Date(st.remoteAt).toLocaleString(chrome.i18n.getUILanguage()) + '.';
+        $('syncAsk').hidden = false;
+      } else syncTurnOn('upload');
+    });
+  });
+  $('syncUseRemote').addEventListener('click', function () { syncTurnOn('download'); });
+  $('syncUpload').addEventListener('click', function () { syncTurnOn('upload'); });
+  $('syncCancel').addEventListener('click', function () { $('syncAsk').hidden = true; });
+  syncMsg('sync-status').then(renderSync);
+
   // ---------- keyboard shortcuts ----------
 
   function renderShortcuts() {
@@ -426,6 +465,7 @@
     if (changes.globalRules) globalNow = TSBSiteRules.cleanGlobal(changes.globalRules.newValue);
     if (changes.siteRules || changes.globalRules) renderSiteRules();
     if (changes.customLists) renderCustom(BBCustomLists.cleanCustomLists(changes.customLists.newValue));
+    if (changes.syncOn || changes.syncAt || changes.syncError) syncMsg('sync-status').then(renderSync);
     if (changes.settings) $('advanced').checked = settings.advanced;
     if (changes.settings || changes.stats) {
       chrome.storage.local.get('stats').then(function (s) { renderTwitch(s.stats); });

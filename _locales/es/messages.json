@@ -540,6 +540,39 @@
   "customErr_toomany": {
     "message": "Ya tienes 5 listas. Quita una para añadir otra."
   },
+  "optSync": {
+    "message": "Sincronizar entre ordenadores"
+  },
+  "optSyncSwitch": {
+    "message": "Sincronizar mis ajustes"
+  },
+  "optSyncHint": {
+    "message": "Guarda tus interruptores, Mis filtros, tus webs y las direcciones de tus listas en la sincronización del propio navegador (en Brave, Brave Sync), para tenerlos igual en tus otros ordenadores. Si el navegador no sincroniza los datos de las extensiones, se quedan solo en este ordenador."
+  },
+  "optSyncAsk": {
+    "message": "Tu cuenta ya tiene ajustes de BlockBull de otro ordenador, guardados el"
+  },
+  "optSyncUseRemote": {
+    "message": "Usar los de la cuenta"
+  },
+  "optSyncUpload": {
+    "message": "Subir los de este ordenador"
+  },
+  "optCancel": {
+    "message": "Cancelar"
+  },
+  "optSyncOn": {
+    "message": "Sincronización activada"
+  },
+  "optSyncOff": {
+    "message": "Sincronización desactivada. Tus ajustes siguen guardados en la cuenta."
+  },
+  "optSyncLast": {
+    "message": "Última sincronización:"
+  },
+  "optSyncTooBig": {
+    "message": "Tus ajustes ocupan demasiado para sincronizarlos (unos 65 KB como máximo); casi siempre es por «Mis filtros». La copia de seguridad en archivo sí funciona."
+  },
   "siteDomains": {
     "message": "Otras webs que usa esta página"
   },

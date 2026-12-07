@@ -92,6 +92,20 @@
         <button class="ghost" id="importBtn" type="button" data-i18n="optImport"></button>
         <input type="file" id="importFile" accept="application/json,.json" hidden>
       </div>
+      <h3 data-i18n="optSync"></h3>
+      <label class="card">
+        <span><b data-i18n="optSyncSwitch"></b><small data-i18n="optSyncHint"></small></span>
+        <input type="checkbox" role="switch" id="syncOn">
+      </label>
+      <div class="ask" id="syncAsk" hidden>
+        <p id="syncAskText"></p>
+        <div class="bar left">
+          <button class="primary" id="syncUseRemote" type="button" data-i18n="optSyncUseRemote"></button>
+          <button class="ghost" id="syncUpload" type="button" data-i18n="optSyncUpload"></button>
+          <button class="ghost" id="syncCancel" type="button" data-i18n="optCancel"></button>
+        </div>
+      </div>
+      <p class="note" id="syncInfo"></p>
     </section>
 
     <section id="twitch">
