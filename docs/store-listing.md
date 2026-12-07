@@ -119,6 +119,10 @@ Saves the user's settings (web blocking on/off, which bundled filter lists are o
 ```
 Core of the ad blocker: the bundled rulesets (EasyList, uBlock filters, EasyPrivacy, Peter Lowe's list, URLhaus, AdGuard URL Tracking, and optionally the cookie, annoyance and regional lists) let the browser block ad, tracker and malware requests, remove tracking parameters from addresses, and swap scripts that pages need for packaged harmless stand-ins (resources/), without the extension reading the requests. Dynamic rules apply the user's own blocking filters, filter lists the user added by address, per-site switches and advanced-mode rules (including a Content-Security-Policy response header "script-src 'none'" on sites where the user switched JavaScript off), show a local warning page (blocked/blocked.html) instead of known malware sites, and switch blocking off on the sites the user chooses. The toolbar badge shows the number of blocked requests on the page.
 ```
+**declarativeNetRequestFeedback**
+```
+Powers the popup's "This tab's log": which requests the extension's rules blocked, allowed or cleaned on the current tab, with their addresses, so the user can see why a page looks or behaves differently and fix it with a filter or a per-site setting (like uBlock Origin's logger). Browsers only deliver these events (onRuleMatchedDebug) to unpacked extensions; the store build shows a note instead. Entries stay in chrome.storage.session for that tab only (memory, cleared when the tab or browser closes) and are never sent anywhere.
+```
 **activeTab**
 ```
 When the user opens the popup, it shows how many requests were blocked on the current page (declarativeNetRequest.getMatchedRules for that tab only).
