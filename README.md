@@ -12,11 +12,15 @@ Bloqueador de anuncios para Brave y Chrome, al estilo de uBlock Origin Lite:
   - Enlaces limpios (AdGuard URL Tracking y una lista propia): quita de las direcciones etiquetas de rastreo como `utm_source` o `fbclid`
   - Avisos de cookies y Molestias (listas de Fanboy), que vienen apagadas
   - Listas regionales para webs de otros países: alemán, francés, italiano, portugués (Portugal y Brasil), neerlandés y polaco. Al instalar se activa la del idioma del navegador.
+- **Listas de otras fuentes.** Pegas la dirección `https://` de cualquier lista de filtros (también archivos *hosts*) y BlockBull la descarga y la usa, como en uBlock Origin. Hasta 5 listas de 5 MB. Solo se descarga cuando la añades o pulsas «Actualizar». Se usan sus bloqueos y sus filtros para ocultar, nunca sus scripts.
 - **Ocultar un elemento.** Desde el panel, o con clic derecho → "Ocultar este elemento…", pulsas cualquier cosa de una web (un banner, un aviso) y queda oculta para siempre en esa web.
 - **Quitar un rato.** Quita elementos de la página solo hasta que la recargues (también con clic derecho → "Quitar este elemento").
-- **Ajustes por web**, desde el panel: bloquear ventanas emergentes, fuentes externas, vídeo y audio, scripts y marcos de otras webs; y bloquear o permitir cada una de las otras webs que usa la página. Se ven y se borran en ajustes.
+- **Ajustes por web**, desde el panel: bloquear ventanas emergentes, fuentes externas, vídeo y audio, scripts y marcos de otras webs; apagar todo el JavaScript de la web (el texto pensado para navegadores sin JavaScript se muestra); no ocultar elementos en esa web; y bloquear o permitir cada una de las otras webs que usa la página. Se ven y se borran en ajustes.
+- **Modo avanzado** (se enciende en ajustes): en el panel aparece una tabla como la de uBlock Origin para bloquear o permitir cada tipo de cosa (todo lo de otras webs, imágenes, scripts propios y de otras webs, marcos) y cada web, **solo en esta web** o **en todas**. Lo más concreto manda: una web sobre un tipo, y «Aquí» sobre «Todas». Nunca se aplica en Twitch.
+- **Atajos de teclado:** `Alt+Mayús+H` oculta un elemento, `Alt+Mayús+K` quita uno un rato y `Alt+Mayús+O` enciende o apaga BlockBull en la web. Se cambian en `brave://extensions/shortcuts`.
 - **Filtros avanzados**, como en uBlock Origin: filtros por texto (`web.com##.post:has-text(Patrocinado)`), subir al elemento padre (`:upward()`), quitar (`:remove()`) o cambiar estilos (`:style()`); y archivos de sustitución inofensivos para los scripts que, si se bloquean, rompen la web (`$redirect`).
 - **Copia de seguridad.** Exporta e importa todos tus ajustes y filtros en un archivo.
+- **Sincronizar entre ordenadores** (apagado por defecto): guarda tus ajustes en la sincronización del propio navegador (en Brave, Brave Sync). Si tu cuenta ya tiene ajustes de otro ordenador, te pregunta cuáles quedarte. Caben unos 65 KB; si «Mis filtros» es más grande, usa la copia de seguridad.
 - **Mis filtros.** Puedes escribir tus propias reglas con la misma forma que uBlock Origin o Adblock Plus. Por ejemplo, `||dominio.com^` bloquea un dominio y `web.com##.banner` oculta algo en una web. Los scripts (`##+js()`) solo vienen en las listas: el navegador no deja a las extensiones ejecutar código escrito después de instalarlas. Sí puedes apagarlos en una web con `web.com#@#+js()`.
 - **Webs desactivadas.** Apagas el bloqueo en una web desde el panel, y la lista se puede editar en ajustes.
 - **Funciona también en webs difíciles, como Twitch.** Twitch mete los anuncios dentro del vídeo, así que ahí BlockBull usa un filtro especial:
@@ -59,7 +63,7 @@ Para actualizar las listas de filtros (las descarga todas y regenera `rules/`):
 node scripts/build-rules.js
 ```
 
-Luego sube la versión y vuelve a publicar: las listas solo se actualizan con cada versión de la extensión (la tienda no permite descargar reglas por fuera).
+Luego sube la versión y vuelve a publicar: las listas incluidas solo se actualizan con cada versión de la extensión. Las que añades por dirección se actualizan con su botón «Actualizar».
 
 Para volver a generar el icono y las imágenes de la tienda desde `assets/`:
 
@@ -74,9 +78,11 @@ Para volver a generar el icono y las imágenes de la tienda desde `assets/`:
 | `src/cosmetic.js` | En cada web, pide el CSS que oculta los huecos de anuncios y arranca los filtros avanzados |
 | `src/procedural.js` | Aplica los filtros avanzados (`:has-text()`, `:upward()`, `:remove()`...) y los repite cuando la página cambia |
 | `src/scriptlets-lib.js` | Los scripts de las listas (scriptlets): `set-constant`, `json-prune`, `no-setTimeout-if`... El script de listas los empaqueta en `rules/scriptlets-*.js` |
-| `src/site-rules.js` | Ajustes por web: los convierte en reglas del navegador |
+| `src/site-rules.js` | Ajustes por web y modo avanzado: los convierte en reglas del navegador |
 | `src/no-popups.js` | Bloquea ventanas emergentes en las webs que lo piden |
-| `src/backup.js` | Crea y comprueba la copia de seguridad |
+| `src/backup.js` | Crea y comprueba la copia de seguridad (también la usa la sincronización) |
+| `src/custom-lists.js`, `src/bg-custom-lists.js` | Listas de otras fuentes: comprueba la dirección y la respuesta, convierte archivos *hosts*, descarga con límite de tamaño y aplica las reglas |
+| `src/sync-data.js`, `src/bg-sync.js` | Sincronizar entre ordenadores: trocea los ajustes para la sincronización del navegador y aplica los que llegan de otro equipo |
 | `blocked/` | Aviso de web peligrosa |
 | `resources/` | Archivos de sustitución inofensivos para `$redirect` |
 | `src/web-rules.js` | Decide qué selectores ocultar en cada web |
@@ -90,7 +96,7 @@ Para volver a generar el icono y las imágenes de la tienda desde `assets/`:
 | `scripts/build-rules.js` | Descarga las listas y genera `rules/` |
 | `rules/` | Reglas generadas (no editar a mano) y `base.json`, que deja Twitch fuera de las listas |
 | `popup/` | Panel de la extensión |
-| `options/` | Página de ajustes: listas, Mis filtros, webs desactivadas, ajustes por web, copia de seguridad, Twitch y créditos |
+| `options/` | Página de ajustes: listas (también las de otras fuentes), Mis filtros, webs desactivadas, ajustes por web, modo avanzado, atajos, copia de seguridad, sincronización, Twitch y créditos |
 | `_locales/` | Textos en inglés y español |
 | `assets/` | Logo (SVG) y plantillas de las imágenes de la tienda |
 
@@ -103,6 +109,8 @@ Para volver a generar el icono y las imágenes de la tienda desde `assets/`:
 - Faltan algunas cosas de uBlock Origin: las listas no se actualizan solas (solo con cada versión), no hay registro de peticiones bloqueadas y algunos scripts raros de las listas no están (se saltan). En YouTube y webs con anti-bloqueo puede no quitarlo todo.
 - Con todas las listas activadas hay unas 34.000 reglas; el navegador garantiza 30.000 a cada extensión. Si no caben, la página de ajustes avisa y no activa la lista.
 - Mis filtros admite hasta 5.000 reglas de bloqueo (es lo que el navegador garantiza a cada extensión).
+- Las listas de otras fuentes no pueden usar scripts de página (`##+js()`): las extensiones no pueden ejecutar código descargado. Entre todas caben 15.000 reglas del navegador; si una no cabe entera, la página de ajustes lo avisa.
+- Sincronizar usa la sincronización del navegador. En Brave depende de Brave Sync: si no sincroniza los datos de extensiones, los ajustes se quedan en el ordenador. Caben unos 65 KB.
 - El selector de elementos solo funciona en la página principal, no dentro de marcos (iframes), y no en Twitch.
 - Las normas de Twitch no permiten bloquear anuncios ni automatizar acciones. Se usa bajo la responsabilidad de cada uno.
 
