@@ -126,13 +126,24 @@ async function getSitesOff() {
   return TSBWeb.cleanSites(r.sitesOff);
 }
 
+// Lists the browser had no room for are saved in listsNoRoom (the settings page shows them).
 async function syncRulesets() {
   var s = await getSettings();
   var on = s.web ? TSBSettings.enabledLists(s) : [];
-  await chrome.declarativeNetRequest.updateEnabledRulesets({
-    enableRulesetIds: on,
-    disableRulesetIds: TSBSettings.LIST_IDS.filter(function (id) { return on.indexOf(id) === -1; })
-  });
+  var off = TSBSettings.LIST_IDS.filter(function (id) { return on.indexOf(id) === -1; });
+  var noRoom = [];
+  try {
+    await chrome.declarativeNetRequest.updateEnabledRulesets({ enableRulesetIds: on, disableRulesetIds: off });
+  } catch (e) {
+    // Too many rules all together: switch them on one by one, in order, skipping the ones that don't fit.
+    await chrome.declarativeNetRequest.updateEnabledRulesets({ disableRulesetIds: off }).catch(function () { /* keep going */ });
+    for (var i = 0; i < on.length; i++) {
+      try { await chrome.declarativeNetRequest.updateEnabledRulesets({ enableRulesetIds: [on[i]] }); } catch (e2) { noRoom.push(on[i]); }
+    }
+  }
+  var r = await chrome.storage.local.get('listsNoRoom');
+  var before = Array.isArray(r.listsNoRoom) ? r.listsNoRoom : [];
+  if (before.join() !== noRoom.join()) await chrome.storage.local.set({ listsNoRoom: noRoom });
 }
 
 async function getUserFilters() {
@@ -568,14 +579,12 @@ chrome.runtime.onInstalled.addListener(function () {
       settings: settings,
       stats: r.stats || { ads: 0, drops: 0 }
     });
-  }).then(function () { return serial(schedule); })
-    .then(function () { return serial(syncRulesets); })
-    .then(function () { return serial(syncSites); })
-    .then(function () { return serial(syncUserRules); })
-    .then(function () { return serial(syncMalwarePage); })
-    .then(function () { return serial(syncSiteRules); })
-    .then(function () { return serial(syncCustomRules); })
-    .then(function () { return serial(function () { return syncScriptlets(true); }); });
+  }).catch(function () { /* the steps below still run with what is saved */ });
+  // Each step on its own: one that fails (e.g. too many rules) doesn't skip the others.
+  [schedule, syncRulesets, syncSites, syncUserRules, syncMalwarePage, syncSiteRules, syncCustomRules,
+    function () { return syncScriptlets(true); }].forEach(function (step) {
+    serial(step).catch(function () { /* already recorded where it matters */ });
+  });
 });
 
 chrome.runtime.onStartup.addListener(function () { serial(ensureAlarm); serial(syncRulesets); });

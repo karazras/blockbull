@@ -29,6 +29,7 @@
   // ---------- filter lists ----------
 
   var meta = {};
+  var noRoom = []; // lists switched on that the browser had no room for
   function renderLists() {
     $('web').checked = settings.web;
     $('listCards').textContent = '';
@@ -52,6 +53,12 @@
         if (m.selectors) parts.push(nf.format(m.selectors) + ' ' + t('optSelectors'));
         info.textContent = parts.join(' · ');
         text.append(info);
+      }
+      if (settings.web && settings.lists[id] && noRoom.indexOf(id) !== -1) {
+        var warn = document.createElement('small');
+        warn.className = 'warn';
+        warn.textContent = t('optNoRoom');
+        text.append(warn);
       }
       var sw = document.createElement('input');
       sw.type = 'checkbox';
@@ -437,12 +444,13 @@
   // ---------- load ----------
 
   Promise.all([
-    chrome.storage.local.get(['settings', 'stats', 'sitesOff', 'userFilters', 'siteRules', 'globalRules', 'customLists']),
+    chrome.storage.local.get(['settings', 'stats', 'sitesOff', 'userFilters', 'siteRules', 'globalRules', 'customLists', 'listsNoRoom']),
     fetch('../rules/lists.json').then(function (r) { return r.json(); }).catch(function () { return []; })
   ]).then(function (res) {
     var r = res[0];
     (Array.isArray(res[1]) ? res[1] : []).forEach(function (m) { if (m && typeof m.id === 'string') meta[m.id] = m; });
     settings = TSBSettings.clean(r.settings);
+    noRoom = Array.isArray(r.listsNoRoom) ? r.listsNoRoom : [];
     savedFilters = TSBSettings.cleanUserFilters(r.userFilters);
     $('userFilters').value = savedFilters;
     renderLists();
@@ -459,10 +467,9 @@
 
   chrome.storage.onChanged.addListener(function (changes, area) {
     if (area !== 'local') return;
-    if (changes.settings) {
-      settings = TSBSettings.clean(changes.settings.newValue);
-      renderLists();
-    }
+    if (changes.listsNoRoom) noRoom = Array.isArray(changes.listsNoRoom.newValue) ? changes.listsNoRoom.newValue : [];
+    if (changes.settings) settings = TSBSettings.clean(changes.settings.newValue);
+    if (changes.settings || changes.listsNoRoom) renderLists();
     if (changes.sitesOff) renderSites(TSBWeb.cleanSites(changes.sitesOff.newValue));
     if (changes.siteRules) siteRulesNow = TSBSiteRules.cleanSiteRules(changes.siteRules.newValue);
     if (changes.globalRules) globalNow = TSBSiteRules.cleanGlobal(changes.globalRules.newValue);

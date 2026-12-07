@@ -54,6 +54,7 @@ h3 { font-size: 15px; margin: 22px 0 8px; }
 .card b { font-weight: 600; }
 .card small { display: block; color: var(--muted); font-size: 12.5px; margin-top: 2px; }
 .card .meta { color: var(--faint); font-size: 12px; font-variant-numeric: tabular-nums; }
+.card .warn { color: var(--brand-soft); font-size: 12px; }
 .card.disabled { opacity: .55; }
 
 input[role="switch"] {
