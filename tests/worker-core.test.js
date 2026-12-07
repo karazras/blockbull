@@ -506,3 +506,48 @@ test('if Twitch never answers, the search gives up after a few seconds and the v
   assert.equal(out, ONLY_ADS);
   assert.ok(took >= 3500 && took < 4800, 'took ' + took + ' ms');
 });
+
+// --- 1440p HEVC (only the version already playing has that format) ---
+const HEVC_MASTER = (id) => '#EXTM3U\n' +
+  '#EXT-X-STREAM-INF:BANDWIDTH=9000000,RESOLUTION=2560x1440,CODECS="hev1.1.6.L150.90,mp4a.40.2",VIDEO="chunked",FRAME-RATE=60.000\n' +
+  `https://weaver.hls.ttvnw.net/${id}-1440.m3u8\n` +
+  '#EXT-X-STREAM-INF:BANDWIDTH=6000000,RESOLUTION=1920x1080,CODECS="avc1.64002A,mp4a.40.2",VIDEO="1080p60",FRAME-RATE=60.000\n' +
+  `https://weaver.hls.ttvnw.net/${id}-1080.m3u8\n`;
+const AVC_MASTER = (id) => '#EXTM3U\n' +
+  '#EXT-X-STREAM-INF:BANDWIDTH=6000000,RESOLUTION=1920x1080,CODECS="avc1.64002A,mp4a.40.2",VIDEO="1080p60",FRAME-RATE=60.000\n' +
+  `https://weaver.hls.ttvnw.net/${id}-1080.m3u8\n`;
+
+test('1440p HEVC on the embed version: a new embed request is tried too (the other types lack that format)', async () => {
+  let embedAsked = 0;
+  const { scope } = makeScope([
+    ['https://gql.twitch.tv/gql', tokenReply],
+    ['https://usher.ttvnw.net/', (url) => {
+      if (url.includes('tok-embed')) return { body: HEVC_MASTER('embed' + (++embedAsked)) };
+      if (url.includes('tok-')) return { body: AVC_MASTER('other') };
+      return { body: HEVC_MASTER('site') };
+    }],
+    ['https://weaver.hls.ttvnw.net/embed1-1440', { body: ADS }],
+    ['https://weaver.hls.ttvnw.net/embed2-1440', { body: CLEAN('fresh-embed') }],
+    ['https://weaver.hls.ttvnw.net/other-1080', { body: CLEAN('avc') }]
+  ]);
+  workerMain({ ...INIT, primary: 'embed' }, H, scope);
+  await (await scope.fetch(USHER)).text();
+  const out = await (await scope.fetch('https://weaver.hls.ttvnw.net/embed1-1440.m3u8')).text();
+  assert.match(out, /fresh-embed\.ts/);
+  assert.equal(out.includes('avc.ts'), false); // never the H.264 playlist for the HEVC rendition
+});
+
+test('a clean playlist of another quality does not end the break of the one with the ad', async () => {
+  const { scope, posted } = makeScope([
+    ['https://gql.twitch.tv/gql', tokenReply],
+    ['https://usher.ttvnw.net/', { body: masterFor('x') }],
+    ['https://weaver.hls.ttvnw.net/x-720', { body: ADS }],
+    ['https://weaver.hls.ttvnw.net/x-1080', { body: CLEAN('other') }]
+  ]);
+  const hook = workerMain(INIT, H, scope);
+  await (await scope.fetch(USHER)).text();
+  await (await scope.fetch('https://weaver.hls.ttvnw.net/x-720.m3u8')).text();
+  await (await scope.fetch('https://weaver.hls.ttvnw.net/x-1080.m3u8')).text();
+  assert.equal(posted.filter((p) => p.type === 'ad-end').length, 0);
+  assert.equal(hook.channels.get('somechannel').failAt.size, 1); // the retry pause is kept
+});

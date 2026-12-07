@@ -20,8 +20,10 @@
     var CLIENT_ID = 'kimne78kx3ncx6brgo4mv6wki5h1ko'; // Twitch's public web client id (not a secret)
     var GQL_URL = 'https://gql.twitch.tv/gql';
     // Player types asked for an ad-free version, best first. Popout (full quality) had no ads in every break
-    // watched; embed/picture-by-picture/thunderdome sometimes do. All are asked at the same time.
-    var BACKUP_TYPES = ['popout', 'embed', 'autoplay', 'picture-by-picture', 'thunderdome'];
+    // watched; embed/picture-by-picture/thunderdome sometimes do. All are asked at the same time, with a new
+    // token each, also the type already playing: on some channels only embed/site carry the 1440p HEVC
+    // rendition, and a new token of the same type usually comes without the ad.
+    var BACKUP_TYPES = ['popout', 'embed', 'site', 'autoplay', 'picture-by-picture', 'thunderdome'];
     var PRIMARY_WAIT_MS = 3000;          // max extra wait at stream start to get the "embed" version
     var BACKUP_TTL_MS = 4 * 60 * 1000;   // reuse a backup master playlist for a few minutes
     var RETRY_AFTER_FAIL_MS = 3 * 1000;  // if every backup had ads, look again after this...
@@ -31,6 +33,7 @@
     var WAIT_FOR_BACKUP_MS = 1500;       // then the ad segments are held back while the search goes on
     var HOLD_MAX_MS = 3500;              // a playlist with nothing but ads waits this much more
     var MEDIA_MAX = 300;                 // playlists remembered (older master lists included)
+    var AD_GONE_MS = 8000;               // a break also ends when no playlist had the ad for this long
     var VIDEO_HOST_RE = /(^|\.)(ttvnw\.net|live-video\.net)$/;
     var LOGIN_RE = /^[a-z0-9_]{1,25}$/;
     var QUERY = 'query PlaybackAccessToken_Template($login: String!, $playerType: String!) {' +
@@ -266,13 +269,13 @@
       var found = null;
       var why = [];
       // The type that worked last time, if its list is still fresh, is checked alone first (one request).
-      var last = ch.lastType && ch.lastType !== ch.primary && ch.backups.get(ch.lastType);
+      var last = ch.lastType && ch.backups.get(ch.lastType);
       if (last && Date.now() - last.at < BACKUP_TTL_MS) {
         var t = await tryType(login, ch, variant, ch.lastType, why);
         if (t) found = { type: ch.lastType, text: t };
       }
       if (!found) {
-        var types = BACKUP_TYPES.filter(function (x) { return x !== ch.primary && !(last && x === ch.lastType); });
+        var types = BACKUP_TYPES.filter(function (x) { return !(last && x === ch.lastType); });
         found = await bestInOrder(types, types.map(function (x) { return tryType(login, ch, variant, x, why); }));
       }
       if (found) {
@@ -349,17 +352,25 @@
       return usedPrimary ? rebuild(res, text) : res;
     }
 
-    async function onMedia(input, opts, ctx) {
+    async function onMedia(input, opts, ctx, key) {
       var res = await realFetch(input, opts);
       if (!state.ads || !res.ok) return res;
       var text = await res.clone().text();
       var ch = channels.get(ctx.login);
       if (!ch || !H.hasAd(text)) {
         var live = dropClientAds(text, ctx.login);
-        if (ch && ch.inAd) { ch.inAd = false; ch.leaked = false; ch.failAt.clear(); notify('ad-end', ctx.login); note(ctx.login + ': fin de la pausa publicitaria'); }
-        if (ch) setCover(ch, false, ctx.login);
+        // Over when the playlist that had the ad is clean again (another quality the player also loads
+        // may have none), or when no playlist had it for a while.
+        if (ch && ch.inAd && (key === ch.adKey || Date.now() - ch.adAt > AD_GONE_MS)) {
+          ch.inAd = false; ch.leaked = false; ch.failAt.clear();
+          notify('ad-end', ctx.login);
+          note(ctx.login + ': fin de la pausa publicitaria');
+        }
+        if (ch && !ch.inAd) setCover(ch, false, ctx.login);
         return live === text ? res : rebuild(res, live); // no ad: Twitch's own response untouched
       }
+      ch.adKey = key;
+      ch.adAt = Date.now();
       if (!ch.inAd) {
         ch.inAd = true;
         notify('ad-start', ctx.login);
@@ -422,7 +433,7 @@
       var login = usherLogin(url);
       if (login) return onMaster(input, opts, url, login).catch(function () { return realFetch(input, opts); });
       var ctx = media.get(mediaKey(url));
-      if (ctx) return onMedia(input, opts, ctx).catch(function () { return realFetch(input, opts); });
+      if (ctx) return onMedia(input, opts, ctx, mediaKey(url)).catch(function () { return realFetch(input, opts); });
       if (isVideoHost(url)) return onOrphan(input, opts, url).catch(function () { return realFetch(input, opts); });
       return realFetch(input, opts);
     };
