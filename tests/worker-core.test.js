@@ -31,7 +31,7 @@ function makeScope(routes) {
       calls.push({ url, opts });
       for (const [match, reply] of routes) {
         if (url.startsWith(match)) {
-          const r = typeof reply === 'function' ? reply(url, opts) : reply;
+          const r = typeof reply === 'function' ? await reply(url, opts) : reply;
           return new Response(r.body, { status: r.status || 200 });
         }
       }
@@ -354,4 +354,127 @@ test('requests to the ad servers fail like a blocked request; off switch lets th
   const off = makeScope([['https://edge.ads.twitch.tv/', { body: '<VAST/>' }]]);
   workerMain({ ...INIT, ads: false }, H, off.scope);
   assert.equal(await (await off.scope.fetch('https://edge.ads.twitch.tv/ads')).text(), '<VAST/>');
+});
+
+// --- ad-free version found fast (parallel search, popout first, timeouts, bridge) ---
+
+const delay = (ms) => new Promise((r) => setTimeout(r, ms));
+
+test('backup search asks every player type at once, popout first', async () => {
+  const asked = [];
+  const { scope } = makeScope([
+    ['https://gql.twitch.tv/gql', (url, opts) => { asked.push(JSON.parse(opts.body).variables.playerType); return tokenReply(url, opts); }],
+    ['https://usher.ttvnw.net/', (url) => {
+      const m = url.match(/tok-([a-z-]+)/);
+      return { body: masterFor(m ? m[1] : 'orig') };
+    }],
+    ['https://weaver.hls.ttvnw.net/orig-720', { body: ADS }],
+    ['https://weaver.hls.ttvnw.net/', (url) => ({ body: CLEAN(url.split('/').pop().replace('.m3u8', '')) })]
+  ]);
+  workerMain(INIT, H, scope);
+  await (await scope.fetch(USHER)).text();
+  const out = await (await scope.fetch('https://weaver.hls.ttvnw.net/orig-720.m3u8')).text();
+  assert.match(out, /popout-720\.ts/);
+  assert.equal(asked[0], 'popout');
+  assert.ok(asked.length >= 4, 'all types started together: ' + asked.join(','));
+});
+
+test('a backup type that hangs does not hold up the others', async () => {
+  const { scope } = makeScope([
+    ['https://gql.twitch.tv/gql', async (url, opts) => {
+      const type = JSON.parse(opts.body).variables.playerType;
+      if (type === 'popout') await delay(6000); // answers far too late
+      return tokenReply(url, opts);
+    }],
+    ['https://usher.ttvnw.net/', (url) => {
+      const m = url.match(/tok-([a-z-]+)/);
+      return { body: masterFor(m ? m[1] : 'orig') };
+    }],
+    ['https://weaver.hls.ttvnw.net/orig-720', { body: ADS }],
+    ['https://weaver.hls.ttvnw.net/', (url) => ({ body: CLEAN(url.split('/').pop().replace('.m3u8', '')) })]
+  ]);
+  workerMain(INIT, H, scope);
+  await (await scope.fetch(USHER)).text();
+  const t0 = Date.now();
+  const out = await (await scope.fetch('https://weaver.hls.ttvnw.net/orig-720.m3u8')).text();
+  assert.equal(H.hasAd(out), false);
+  assert.ok(Date.now() - t0 < 2000, 'took ' + (Date.now() - t0) + ' ms');
+});
+
+test('while the search is still running the ad segments are held back, not played', async () => {
+  let slow = true;
+  const { scope, posted } = makeScope([
+    ['https://gql.twitch.tv/gql', async (url, opts) => { if (slow) await delay(2500); return tokenReply(url, opts); }],
+    ['https://usher.ttvnw.net/', (url) => ({ body: url.includes('tok-') ? masterFor('bk') : masterFor('o') })],
+    ['https://weaver.hls.ttvnw.net/o-720', { body: ADS }],
+    ['https://weaver.hls.ttvnw.net/bk-720', { body: CLEAN('bk') }]
+  ]);
+  workerMain(INIT, H, scope);
+  await (await scope.fetch(USHER)).text();
+  const url = 'https://weaver.hls.ttvnw.net/o-720.m3u8';
+  const first = await (await scope.fetch(url)).text();
+  assert.equal(H.hasAd(first), false);       // no ad segment reaches the player
+  assert.match(first, /live9\.ts/);          // the live part is kept
+  await delay(1500);
+  slow = false;
+  const second = await (await scope.fetch(url)).text();
+  assert.match(second, /bk\.ts/);
+  assert.equal(posted.some((p) => p.type === 'cover' && p.on), false);
+});
+
+test('a break with only ad segments waits for the search instead of serving an empty playlist', async () => {
+  const { scope } = makeScope([
+    ['https://gql.twitch.tv/gql', async (url, opts) => { await delay(2200); return tokenReply(url, opts); }],
+    ['https://usher.ttvnw.net/', (url) => ({ body: url.includes('tok-') ? masterFor('bk') : masterFor('o') })],
+    ['https://weaver.hls.ttvnw.net/o-720', { body: ONLY_ADS }],
+    ['https://weaver.hls.ttvnw.net/bk-720', { body: CLEAN('late') }]
+  ]);
+  workerMain(INIT, H, scope);
+  await (await scope.fetch(USHER)).text();
+  const out = await (await scope.fetch('https://weaver.hls.ttvnw.net/o-720.m3u8')).text();
+  assert.match(out, /late\.ts/);
+});
+
+test('after every backup failed, a new search starts within a few seconds', async () => {
+  const hookScope = makeScope([
+    ['https://gql.twitch.tv/gql', tokenReply],
+    ['https://usher.ttvnw.net/', { body: masterFor('x') }],
+    ['https://weaver.hls.ttvnw.net/x-720', { body: ADS }]
+  ]);
+  const hook = workerMain(INIT, H, hookScope.scope);
+  await (await hookScope.scope.fetch(USHER)).text();
+  await (await hookScope.scope.fetch('https://weaver.hls.ttvnw.net/x-720.m3u8')).text();
+  const failedAt = [...hook.channels.get('somechannel').failAt.values()][0];
+  assert.ok(failedAt > 0);
+  assert.ok(hook.retryAfterFailMs <= 4000, 'retry pause ' + hook.retryAfterFailMs);
+});
+
+test('playlists of an older master list are still filtered after Twitch sends a new one', async () => {
+  let n = 0;
+  const { scope } = makeScope([
+    ['https://gql.twitch.tv/gql', tokenReply],
+    ['https://usher.ttvnw.net/', (url) => ({ body: url.includes('tok-') ? masterFor('bk') : masterFor('m' + (n++)) })],
+    ['https://weaver.hls.ttvnw.net/m0-720', { body: ADS }],
+    ['https://weaver.hls.ttvnw.net/bk-720', { body: CLEAN('bk') }]
+  ]);
+  workerMain(INIT, H, scope);
+  await (await scope.fetch(USHER)).text();
+  await (await scope.fetch(USHER)).text(); // new master: m1-*
+  const out = await (await scope.fetch('https://weaver.hls.ttvnw.net/m0-720.m3u8?player=x')).text();
+  assert.match(out, /bk\.ts/);
+});
+
+test('if Twitch never answers, the search gives up after a few seconds and the video goes on', async () => {
+  const { scope } = makeScope([
+    ['https://gql.twitch.tv/gql', async (url, opts) => { await delay(6000); return tokenReply(url, opts); }],
+    ['https://usher.ttvnw.net/', { body: masterFor('o') }],
+    ['https://weaver.hls.ttvnw.net/o-720', { body: ONLY_ADS }]
+  ]);
+  workerMain(INIT, H, scope);
+  await (await scope.fetch(USHER)).text();
+  const t0 = Date.now();
+  const out = await (await scope.fetch('https://weaver.hls.ttvnw.net/o-720.m3u8')).text();
+  const took = Date.now() - t0;
+  assert.equal(out, ONLY_ADS);
+  assert.ok(took >= 3500 && took < 4800, 'took ' + took + ' ms');
 });

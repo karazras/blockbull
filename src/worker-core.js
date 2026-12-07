@@ -2,12 +2,14 @@
  * Runs INSIDE Twitch's video worker (it is stringified and prepended to the worker code).
  * It wraps the worker's fetch so every media playlist is checked for ads before the player sees it.
  * Method taken from Twitch Soberano (Android):
- *   1. When a playlist has the "stitched" ad marker, ask Twitch for a new playback token with another
- *      player type (embed, popout, autoplay, picture-by-picture), which often comes without ads.
- *   2. Serve that ad-free playlist (same quality when possible) instead of the original.
+ *   1. When a playlist has the "stitched" ad marker, ask Twitch for a new playback token with other
+ *      player types (popout, embed, autoplay...), all at once, which often come without ads.
+ *   2. Serve that ad-free playlist (same quality when possible) instead of the original. While the search
+ *      is still running, the ad segments are held back (the video waits a moment instead of showing the ad).
  *   3. If every backup also has ads, let Twitch's own playlist through and tell the page (which shows the ad,
- *      or covers and mutes the player until the break ends if the user chose that in the settings). (Cutting the ad segments instead froze the video for the
- *      whole break, and a reload during it showed the channel as offline.)
+ *      or covers and mutes the player until the break ends if the user chose that in the settings). (Cutting
+ *      the ad segments for the whole break instead froze the video, and a reload during it showed the
+ *      channel as offline.)
  * Everything stays local: requests only go to Twitch's own servers, anonymously (no login token).
  * Must stay self-contained: no references outside this function.
  */
@@ -17,12 +19,17 @@
   function tsbWorkerMain(init, H, scope) {
     var CLIENT_ID = 'kimne78kx3ncx6brgo4mv6wki5h1ko'; // Twitch's public web client id (not a secret)
     var GQL_URL = 'https://gql.twitch.tv/gql';
-    // Same player types as the Twitch Soberano app (plus popout), in the same order.
-    var BACKUP_TYPES = ['embed', 'autoplay', 'picture-by-picture', 'thunderdome', 'popout'];
+    // Player types asked for an ad-free version, best first. Popout (full quality) had no ads in every break
+    // watched; embed/picture-by-picture/thunderdome sometimes do. All are asked at the same time.
+    var BACKUP_TYPES = ['popout', 'embed', 'autoplay', 'picture-by-picture', 'thunderdome'];
     var PRIMARY_WAIT_MS = 3000;          // max extra wait at stream start to get the "embed" version
     var BACKUP_TTL_MS = 4 * 60 * 1000;   // reuse a backup master playlist for a few minutes
-    var RETRY_AFTER_FAIL_MS = 10 * 1000; // if every backup had ads, only strip for a while
-    var WAIT_FOR_BACKUP_MS = 2000;       // never hold the player longer than this per playlist refresh
+    var RETRY_AFTER_FAIL_MS = 3 * 1000;  // if every backup had ads, look again after this
+    var FETCH_TIMEOUT_MS = 4000;         // one slow request to Twitch never blocks the search
+    var PREFER_WAIT_MS = 600;            // a clean lower-ranked type waits this long for a better one
+    var WAIT_FOR_BACKUP_MS = 1500;       // then the ad segments are held back while the search goes on
+    var HOLD_MAX_MS = 3500;              // a playlist with nothing but ads waits this much more
+    var MEDIA_MAX = 300;                 // playlists remembered (older master lists included)
     var VIDEO_HOST_RE = /(^|\.)(ttvnw\.net|live-video\.net)$/;
     var LOGIN_RE = /^[a-z0-9_]{1,25}$/;
     var QUERY = 'query PlaybackAccessToken_Template($login: String!, $playerType: String!) {' +
@@ -37,8 +44,8 @@
     var primaryType = init && typeof init.primary === 'string' ? init.primary : null;
     var tabId = init && init.tabId;
     var realFetch = scope.fetch.bind(scope);
-    var channels = new Map(); // login -> {usherUrl, inAd, covered, backup, lastType, failAt, pending, primary}
-    var media = new Map();    // media playlist url -> {login, variant}
+    var channels = new Map(); // login -> {usherUrl, inAd, covered, leaked, backups, lastType, failAt, pending, primary}
+    var media = new Map();    // media playlist url (without query) -> {login, variant}
     var orphanAd = new Map(); // playlists not listed in any master we saw -> true while they carry an ad
     var seenClientAds = new Set(); // ids of client-side ad cues already counted
 
@@ -110,10 +117,47 @@
       return H.stripClientAdMarkers(text);
     }
 
-    function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+    function wait(ms, value) { return new Promise(function (r) { setTimeout(function () { r(value); }, ms); }); }
+    var PENDING = {}; // marker: the search has not finished yet
+
+    // fetch that gives up after FETCH_TIMEOUT_MS (aborts the request when the browser supports it).
+    function timedFetch(url, opts) {
+      var ctl = typeof scope.AbortController === 'function' ? new scope.AbortController()
+        : (typeof AbortController === 'function' ? new AbortController() : null);
+      var o = Object.assign({}, opts || {});
+      if (ctl) o.signal = ctl.signal;
+      var timer;
+      return Promise.race([
+        realFetch(url, o),
+        new Promise(function (_, reject) {
+          timer = setTimeout(function () {
+            if (ctl) { try { ctl.abort(); } catch (e) { /* already done */ } }
+            reject(new Error('timeout'));
+          }, FETCH_TIMEOUT_MS);
+        })
+      ]).finally(function () { clearTimeout(timer); });
+    }
+
+    // Body text with the same time limit as the request.
+    function timedText(r) {
+      var timer;
+      return Promise.race([
+        r.text(),
+        new Promise(function (_, reject) { timer = setTimeout(function () { reject(new Error('timeout')); }, FETCH_TIMEOUT_MS); })
+      ]).finally(function () { clearTimeout(timer); });
+    }
+
+    function mediaKey(url) { var i = url.indexOf('?'); return i === -1 ? url : url.slice(0, i); }
+
+    function remember(url, value) {
+      var k = mediaKey(url);
+      media.delete(k); // re-insert so the newest are kept when trimming
+      media.set(k, value);
+      while (media.size > MEDIA_MAX) media.delete(media.keys().next().value);
+    }
 
     async function getToken(login, playerType) {
-      var r = await realFetch(GQL_URL, {
+      var r = await timedFetch(GQL_URL, {
         method: 'POST',
         credentials: 'omit',
         headers: { 'Client-ID': CLIENT_ID, 'Content-Type': 'text/plain;charset=UTF-8' },
@@ -124,7 +168,7 @@
         })
       });
       if (!r.ok) return null;
-      var j = await r.json();
+      var j = JSON.parse(await timedText(r));
       var t = j && j.data && j.data.streamPlaybackAccessToken;
       if (!t || typeof t.value !== 'string' || typeof t.signature !== 'string') return null;
       return t;
@@ -147,44 +191,80 @@
       return p;
     }
 
-    async function searchBackup(login, ch, variant) {
-      var now = Date.now();
-      var key = failKey(variant);
-      var order = (ch.lastType
-        ? [ch.lastType].concat(BACKUP_TYPES.filter(function (t) { return t !== ch.lastType; }))
-        : BACKUP_TYPES).filter(function (t) { return t !== ch.primary; });
-      for (var i = 0; i < order.length; i++) {
-        var type = order[i];
-        try {
-          var b = ch.backup && ch.backup.type === type && now - ch.backup.at < BACKUP_TTL_MS ? ch.backup : null;
-          if (!b) {
-            var tok = await getToken(login, type);
-            if (!tok) continue;
-            var mu = new URL(ch.usherUrl);
-            mu.searchParams.set('token', tok.value);
-            mu.searchParams.set('sig', tok.signature);
-            var mr = await realFetch(mu.href, { credentials: 'omit' });
-            if (!mr.ok) continue;
-            var vars = H.parseMaster(await mr.text(), mu.href);
-            if (!vars.length) continue;
-            b = { type: type, variants: vars, at: now };
-            ch.backup = b;
-          }
-          var pick = H.pickVariant(b.variants, variant);
-          if (!pick) continue; // this backup has no rendition in the same format: keep it for other qualities
-          if (!isVideoHost(pick.url)) { ch.backup = null; continue; }
-          var pr = await realFetch(pick.url, { credentials: 'omit' });
-          if (!pr.ok) { ch.backup = null; continue; }
-          var text = await pr.text();
-          if (!H.hasAd(text)) {
-            ch.lastType = type;
-            ch.failAt.delete(key);
-            return H.absolutize(text, pick.url);
-          }
-          ch.backup = null;
-        } catch (e) {
-          ch.backup = null;
+    // One player type: its master list (kept a few minutes) -> playlist of the same quality -> clean or not.
+    // Resolves with the absolute playlist text when it has no ad, otherwise null.
+    async function tryType(login, ch, variant, type) {
+      try {
+        var now = Date.now();
+        var b = ch.backups.get(type);
+        if (!b || now - b.at >= BACKUP_TTL_MS) {
+          ch.backups.delete(type);
+          var tok = await getToken(login, type);
+          if (!tok) return null;
+          var mu = new URL(ch.usherUrl);
+          mu.searchParams.set('token', tok.value);
+          mu.searchParams.set('sig', tok.signature);
+          var mr = await timedFetch(mu.href, { credentials: 'omit' });
+          if (!mr.ok) return null;
+          var vars = H.parseMaster(await timedText(mr), mu.href);
+          if (!vars.length) return null;
+          b = { variants: vars, at: now };
+          ch.backups.set(type, b);
         }
+        var pick = H.pickVariant(b.variants, variant);
+        if (!pick) return null; // no rendition in the same format: keep the list for other qualities
+        if (!isVideoHost(pick.url)) { ch.backups.delete(type); return null; }
+        var pr = await timedFetch(pick.url, { credentials: 'omit' });
+        if (!pr.ok) { ch.backups.delete(type); return null; }
+        var text = await timedText(pr);
+        if (H.hasAd(text)) { ch.backups.delete(type); return null; } // a new token may come without ads
+        return H.absolutize(text, pick.url);
+      } catch (e) {
+        ch.backups.delete(type);
+        return null;
+      }
+    }
+
+    // Waits for the types in rank order: the best clean one wins; a clean lower-ranked one is taken if the
+    // better ones are still busy PREFER_WAIT_MS later. Resolves {type, text} or null when all failed.
+    function bestInOrder(types, tasks) {
+      return new Promise(function (resolve) {
+        var results = tasks.map(function () { return undefined; });
+        var timer = null, finished = false;
+        function settle(force) {
+          if (finished) return;
+          for (var i = 0; i < results.length; i++) {
+            if (results[i] === undefined) { if (force) continue; return; }
+            if (results[i]) { finished = true; clearTimeout(timer); resolve({ type: types[i], text: results[i] }); return; }
+          }
+          if (results.every(function (r) { return r !== undefined; })) { finished = true; clearTimeout(timer); resolve(null); }
+        }
+        tasks.forEach(function (p, i) {
+          p.then(function (v) { results[i] = v || null; }, function () { results[i] = null; }).then(function () {
+            if (results[i] && !timer) timer = setTimeout(function () { settle(true); }, PREFER_WAIT_MS);
+            settle(false);
+          });
+        });
+      });
+    }
+
+    async function searchBackup(login, ch, variant) {
+      var key = failKey(variant);
+      var found = null;
+      // The type that worked last time, if its list is still fresh, is checked alone first (one request).
+      var last = ch.lastType && ch.lastType !== ch.primary && ch.backups.get(ch.lastType);
+      if (last && Date.now() - last.at < BACKUP_TTL_MS) {
+        var t = await tryType(login, ch, variant, ch.lastType);
+        if (t) found = { type: ch.lastType, text: t };
+      }
+      if (!found) {
+        var types = BACKUP_TYPES.filter(function (x) { return x !== ch.primary && !(last && x === ch.lastType); });
+        found = await bestInOrder(types, types.map(function (x) { return tryType(login, ch, variant, x); }));
+      }
+      if (found) {
+        ch.lastType = found.type;
+        ch.failAt.delete(key);
+        return found.text;
       }
       ch.failAt.set(key, Date.now());
       return null;
@@ -211,9 +291,9 @@
       var mu = new URL(usherUrl);
       mu.searchParams.set('token', tok.value);
       mu.searchParams.set('sig', tok.signature);
-      var r = await realFetch(mu.href, { credentials: 'omit' });
+      var r = await timedFetch(mu.href, { credentials: 'omit' });
       if (!r.ok) return null;
-      var text = await r.text();
+      var text = await timedText(r);
       var vars = H.parseMaster(text, mu.href);
       if (!vars.length || !vars.every(function (v) { return isVideoHost(v.url); })) return null;
       if (!sameRenditions(origVariants, vars)) return null; // e.g. no 1440p there: keep Twitch's own
@@ -232,13 +312,15 @@
           if (alt && alt.text) { text = alt.text; variants = alt.variants; usedPrimary = primaryType; }
         } catch (e) { /* keep Twitch's own version */ }
       }
-      media.forEach(function (v, k) { if (v.login === login) media.delete(k); });
-      variants.forEach(function (v) { media.set(v.url, { login: login, variant: v }); });
+      // Older lists stay known: the player may keep asking for them after a new master list.
+      variants.forEach(function (v) { remember(v.url, { login: login, variant: v }); });
       var prev = channels.get(login);
       channels.set(login, {
-        usherUrl: url, backup: null, pending: new Map(), primary: usedPrimary,
+        usherUrl: url, pending: new Map(), primary: usedPrimary,
+        backups: prev ? prev.backups : new Map(),  // per player type, each kept BACKUP_TTL_MS
         inAd: prev ? prev.inAd : false,            // a master refetch mid-break is still the same break
         covered: prev ? prev.covered : false,
+        leaked: prev ? prev.leaked : false,
         lastType: prev ? prev.lastType : null,
         failAt: prev ? prev.failAt : new Map()
       });
@@ -252,14 +334,24 @@
       var ch = channels.get(ctx.login);
       if (!ch || !H.hasAd(text)) {
         var live = dropClientAds(text, ctx.login);
-        if (ch && ch.inAd) { ch.inAd = false; notify('ad-end', ctx.login); }
+        if (ch && ch.inAd) { ch.inAd = false; ch.leaked = false; notify('ad-end', ctx.login); }
         if (ch) setCover(ch, false, ctx.login);
         return live === text ? res : rebuild(res, live); // no ad: Twitch's own response untouched
       }
       if (!ch.inAd) { ch.inAd = true; notify('ad-start', ctx.login); }
-      var clean = await Promise.race([backupPlaylist(ctx.login, ch, ctx.variant), wait(WAIT_FOR_BACKUP_MS)]);
+      var search = backupPlaylist(ctx.login, ch, ctx.variant);
+      var clean = await Promise.race([search, wait(WAIT_FOR_BACKUP_MS, PENDING)]);
+      if (clean === PENDING && !ch.leaked) {
+        // Still searching: hand over the live part only, so the player waits a moment instead of
+        // starting the ad. With nothing but ads in the list, wait a bit longer for the search.
+        var cut = H.stripAds(text);
+        if (cut.kept > 0) return rebuild(res, dropClientAds(cut.text, ctx.login));
+        clean = await Promise.race([search, wait(HOLD_MAX_MS, PENDING)]);
+      }
       if (typeof clean !== 'string') {
-        // No ad-free version: keep the video flowing with Twitch's own playlist; the page hides the ad.
+        // No ad-free version: keep the video flowing with Twitch's own playlist; the page shows the ad
+        // (or hides it if the user chose that).
+        ch.leaked = true;
         setCover(ch, true, ctx.login);
         return passThrough(res, text, ctx.login);
       }
@@ -300,13 +392,13 @@
       if (url.indexOf('.m3u8') === -1) return realFetch(input, opts);
       var login = usherLogin(url);
       if (login) return onMaster(input, opts, url, login).catch(function () { return realFetch(input, opts); });
-      var ctx = media.get(url);
+      var ctx = media.get(mediaKey(url));
       if (ctx) return onMedia(input, opts, ctx).catch(function () { return realFetch(input, opts); });
       if (isVideoHost(url)) return onOrphan(input, opts, url).catch(function () { return realFetch(input, opts); });
       return realFetch(input, opts);
     };
 
-    return { state: state, channels: channels, media: media };
+    return { state: state, channels: channels, media: media, retryAfterFailMs: RETRY_AFTER_FAIL_MS };
   }
 
   if (typeof module !== 'undefined' && module.exports) module.exports = tsbWorkerMain;
