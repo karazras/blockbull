@@ -2,7 +2,8 @@
  * Runs in the Twitch page itself (MAIN world) before Twitch's own code.
  * Twitch plays video inside a Web Worker; we wrap window.Worker so that worker starts with our
  * playlist filter (worker-core.js + hls-utils.js) in front of Twitch's code.
- * Talks to the extension (bridge.js) with window.postMessage and to the worker with a BroadcastChannel.
+ * Talks to the extension (bridge.js) with window.postMessage and to the worker with a BroadcastChannel and,
+ * once the worker has it, a MessagePort of its own (the only link that works in other sites' frames).
  */
 (function () {
   'use strict';
@@ -22,19 +23,37 @@
   var cfg = { ads: true, cover: false, coverTitle: 'Twitch ad covered', coverText: 'BlockBull hides and mutes it. The stream comes back on its own.',
     keepPlaying: true };
 
+  function fromWorker(e) {
+    var d = e && e.data;
+    if (!d || d.tabId !== tabId) return;
+    if (d.type === 'ad-start') window.postMessage({ __tsb: 'stat', kind: 'ad' }, ORIGIN);
+    if (d.type === 'cover') { if (d.on === true) coverOn(); else coverOff(); }
+    if (d.type === 'quality' && cfg.ads) lowerQuality(d);
+    if (d.type === 'ad-end') restoreQuality();
+    if (d.type === 'note' && typeof d.text === 'string') toHistory(d.text);
+  }
   var bc = null;
   try {
     bc = new BroadcastChannel(CHANNEL);
-    bc.onmessage = function (e) {
-      var d = e.data;
-      if (!d || d.tabId !== tabId) return;
-      if (d.type === 'ad-start') window.postMessage({ __tsb: 'stat', kind: 'ad' }, ORIGIN);
-      if (d.type === 'cover') { if (d.on === true) coverOn(); else coverOff(); }
-      if (d.type === 'quality' && cfg.ads) lowerQuality(d);
-      if (d.type === 'ad-end') restoreQuality();
-      if (d.type === 'note' && typeof d.text === 'string') toHistory(d.text);
-    };
+    bc.onmessage = fromWorker;
   } catch (e) { bc = null; }
+
+  // One MessagePort per filtered worker (see the top comment). Old ones are closed past a few.
+  var ports = [];
+  var MAX_PORTS = 8;
+  function linkWorker(w) {
+    try {
+      var ch = new MessageChannel();
+      ch.port1.onmessage = fromWorker;
+      w.postMessage({ __tsbPort: tabId }, [ch.port2]);
+      ports.push(ch.port1);
+      while (ports.length > MAX_PORTS) ports.shift().close();
+    } catch (e) { /* the BroadcastChannel still works on Twitch itself */ }
+  }
+  function toWorkers(msg) {
+    if (bc) { try { bc.postMessage(msg); } catch (e) { /* closed */ } }
+    ports.forEach(function (p) { try { p.postMessage(msg); } catch (e) { /* closed */ } });
+  }
 
   // settings from bridge.js (extension storage)
   window.addEventListener('message', function (e) {
@@ -47,7 +66,7 @@
     if (typeof d.coverText === 'string' && d.coverText) cfg.coverText = d.coverText.slice(0, 200);
     cfg.keepPlaying = d.keepPlaying !== false;
     if (!cfg.ads || !cfg.cover) uncover();
-    if (bc) bc.postMessage({ type: 'cfg', tabId: tabId, ads: cfg.ads });
+    toWorkers({ type: 'cfg', tabId: tabId, ads: cfg.ads });
   });
   window.postMessage({ __tsb: 'hello' }, ORIGIN); // ask bridge.js for settings in case it loaded first
 
@@ -309,6 +328,7 @@
       var w = null;
       if (wrapped) {
         try { w = new OrigWorker(wrapped, opts); } catch (e) { w = null; }
+        if (w) linkWorker(w);
         setTimeout(function () { URL.revokeObjectURL(wrapped); }, 30000);
       }
       if (!w) w = new OrigWorker(url, opts);

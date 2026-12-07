@@ -111,7 +111,7 @@ Para volver a generar el icono y las imágenes de la tienda desde `assets/`:
 
 - Twitch cambia su sistema de anuncios a menudo. Durante un anuncio puede salir un rato la pantalla de carga en vez del anuncio.
 - Reclamar drops funciona con Twitch en inglés, español, francés, alemán, portugués, italiano, polaco y ruso (textos del botón en `src/drops.js`).
-- En el reproductor de Twitch dentro de otras webs se quitan los anuncios, pero el navegador aísla ese reproductor: ahí no funcionan el contador, «Últimos anuncios», tapar el anuncio ni el cambio de calidad, y no se reclaman drops.
+- En el reproductor de Twitch dentro de otras webs no se reclaman drops.
 - Twitch ya vuelve solo al directo si el vídeo se queda atrás, y no deja cambiar la velocidad, así que BlockBull no lo hace.
 - Los scripts de la propia web de Twitch podrían falsear los contadores o apagar el bloqueo en esa pestaña. No tienen acceso a tu cuenta ni a la extensión.
 - Faltan algunas cosas de uBlock Origin: las listas no se actualizan solas (solo con cada versión), el registro de peticiones solo funciona en modo desarrollador y algunos scripts raros de las listas no están (se saltan). En YouTube y webs con anti-bloqueo puede no quitarlo todo.
