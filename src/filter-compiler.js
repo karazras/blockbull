@@ -627,6 +627,11 @@
     ['no-fetch-if', 'prevent-fetch'],
     ['no-xhr-if', 'prevent-xhr'],
     ['json-prune'],
+    ['json-prune-fetch-response'],
+    ['json-prune-xhr-response'],
+    ['trusted-replace-fetch-response', 'trusted-rpfr'],
+    ['trusted-replace-xhr-response'],
+    ['trusted-prevent-dom-bypass'],
     ['remove-node-text', 'rmnt'],
     ['replace-node-text', 'rpnt'],
     ['remove-attr', 'ra'],
@@ -635,9 +640,12 @@
     ['set-local-storage-item'],
     ['set-session-storage-item']
   ].forEach((names) => names.forEach((n) => { SCRIPTLETS[n] = names[0]; }));
+  // They rewrite what a site's server sends: only uBlock Origin's own lists may use them (as in uBlock).
+  const TRUSTED = new Set(['trusted-replace-fetch-response', 'trusted-replace-xhr-response', 'trusted-prevent-dom-bypass']);
 
-  // "+js(name, a\, b, 'c, d')" -> [canonical name, "a, b", "c, d"]; null when unknown or malformed.
-  function parseScriptlet(raw) {
+  // "+js(name, a\, b, 'c, d')" -> [canonical name, "a, b", "c, d"]; null when unknown or malformed
+  // (and for the trusted ones unless opts.trusted).
+  function parseScriptlet(raw, opts) {
     const s = String(raw || '').trim();
     if (!s.startsWith('+js(') || s.charAt(s.length - 1) !== ')' || s.length > 4000) return null;
     const body = s.slice(4, -1);
@@ -666,12 +674,13 @@
     }
     const name = SCRIPTLETS[(joined[0] || '').replace(/\.js$/, '')];
     if (!name || joined.length > 10 || joined.some((a) => a.length > 1000)) return null;
+    if (TRUSTED.has(name) && !(opts && opts.trusted)) return null;
     return [name].concat(joined.slice(1));
   }
 
   // Site scriptlets of a list: { calls: [[name, ...args]], specific: {host: [i]}, except: {host: [i | -1 for all]} }.
   // Generic ones and "site.*" forms are skipped (they can't be limited to the right pages).
-  function compileScriptlets(text) {
+  function compileScriptlets(text, opts) {
     const calls = [], index = new Map(), specific = {}, except = {}, off = new Set();
     const entries = [];
     for (const rawLine of String(text || '').split(/\r?\n/)) {
@@ -684,7 +693,7 @@
         doms.forEach((d) => { const h = toDomain(d); if (h) push(except, h, -1); });
         continue;
       }
-      const call = parseScriptlet(m[3]);
+      const call = parseScriptlet(m[3], opts);
       if (!call) continue;
       const key = JSON.stringify(call);
       if (exception && !doms.length) { off.add(key); continue; }

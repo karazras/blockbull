@@ -63,6 +63,18 @@
     if (v !== null && (typeof v === 'object' || typeof v === 'function')) { onChain(v, rest, done); return; }
     var d = ObjectGetDesc(owner, prop);
     if (d && !d.configurable) return;
+    if (d && d.get && d.set) {
+      // already watched (another scriptlet on the same object, or the page's own setter): add to it
+      var prevGet = d.get, prevSet = d.set;
+      try {
+        ObjectDefine(owner, prop, {
+          configurable: true, enumerable: d.enumerable,
+          get: prevGet,
+          set: function (nv) { ReflectApply(prevSet, this, [nv]); if (nv !== null && (typeof nv === 'object' || typeof nv === 'function')) onChain(nv, rest, done); }
+        });
+      } catch (e) { /* frozen */ }
+      return;
+    }
     var stored = v;
     try {
       ObjectDefine(owner, prop, {
@@ -321,7 +333,7 @@
   function walk(obj, parts, fn) {
     if (obj === null || typeof obj !== 'object' || !parts.length) return;
     var head = parts[0], rest = parts.slice(1);
-    var keys = head === '[]' || head === '*' ? Object.keys(obj) : [head];
+    var keys = head === '[]' || head === '*' || head === '[-]' ? Object.keys(obj) : [head];
     keys.forEach(function (k) {
       if (!Object.prototype.hasOwnProperty.call(obj, k)) return;
       if (rest.length) walk(obj[k], rest, fn); else fn(obj, k);
@@ -329,16 +341,220 @@
   }
   function has(obj, path) { var found = false; walk(obj, pathParts(path), function () { found = true; }); return found; }
 
-  function jsonPrune(remove, required) {
+  // Removes path from obj. "[-]" in a path removes the whole array item that has the rest of the
+  // path ("entries.[-].ad.isAd" drops each entry that is an ad). -> true when something was removed
+  function prunePath(obj, parts) {
+    if (obj === null || typeof obj !== 'object' || !parts.length) return false;
+    var head = parts[0], rest = parts.slice(1), done = false;
+    if (head === '[-]') {
+      if (!Array.isArray(obj) || !rest.length) return false;
+      for (var i = obj.length - 1; i >= 0; i--) {
+        if (has(obj[i], rest.join('.'))) { obj.splice(i, 1); done = true; }
+      }
+      return done;
+    }
+    var keys = head === '[]' || head === '*' ? Object.keys(obj) : [head];
+    keys.forEach(function (k) {
+      if (!Object.prototype.hasOwnProperty.call(obj, k)) return;
+      if (rest.length) { if (prunePath(obj[k], rest)) done = true; } else { delete obj[k]; done = true; }
+    });
+    return done;
+  }
+
+  // -> function(obj) that prunes obj when the required paths are there; true when it changed obj
+  function pruner(remove, required) {
     var removeList = String(remove || '').split(/\s+/).filter(Boolean);
     var requiredList = String(required || '').split(/\s+/).filter(Boolean);
-    if (!removeList.length) return;
+    if (!removeList.length) return null;
+    return function (obj) {
+      if (obj === null || typeof obj !== 'object') return false;
+      if (!requiredList.every(function (p) { return has(obj, p); })) return false;
+      var changed = false;
+      removeList.forEach(function (p) { if (prunePath(obj, pathParts(p))) changed = true; });
+      return changed;
+    };
+  }
+
+  function jsonPrune(remove, required) {
+    var prune = pruner(remove, required);
+    if (!prune) return;
     JSON.parse = new Proxy(JSON.parse, {
       apply: function (target, self, args) {
         var out = ReflectApply(target, self, args);
-        if (requiredList.every(function (p) { return has(out, p); })) {
-          removeList.forEach(function (p) { walk(out, pathParts(p), function (o, k) { delete o[k]; }); });
-        }
+        prune(out);
+        return out;
+      }
+    });
+  }
+
+  // ---------- changing what the server sends back (fetch / XMLHttpRequest) ----------
+  // Used by the lists for sites that put their ads inside the page's own data (YouTube's player
+  // data). The arguments come only from the lists bundled with the extension.
+
+  var JSONParse = JSON.parse;
+  var JSONStringify = JSON.stringify;
+
+  // "propsToMatch, url:/player?" -> request matcher; anything else in varargs is ignored
+  function matcherFromVarargs(args) {
+    for (var i = 0; i + 1 < args.length; i += 2) {
+      if (args[i] === 'propsToMatch') return requestMatcher(args[i + 1]);
+    }
+    return requestMatcher('');
+  }
+
+  // pattern: "/re/flags" or plain text (every occurrence); "*" = the whole text
+  function textReplacer(pattern, replacement) {
+    if (pattern === undefined || pattern === null || pattern === '') return null;
+    pattern = String(pattern);
+    var rep = String(replacement === undefined ? '' : replacement);
+    var re;
+    if (pattern === '*') re = /^[\s\S]*$/;
+    else {
+      var m = /^\/(.+)\/([gimsu]*)$/.exec(pattern);
+      try { re = m ? new RegExp(m[1], m[2].indexOf('g') === -1 ? m[2] + 'g' : m[2]) : new RegExp(escapeRe(pattern), 'g'); } catch (e) { return null; }
+    }
+    return function (text) {
+      re.lastIndex = 0;
+      if (!re.test(text)) return null;
+      re.lastIndex = 0;
+      return text.replace(re, rep);
+    };
+  }
+
+  function requestInfo(args) {
+    var req = { url: '', method: 'GET' };
+    var a = args[0];
+    if (a instanceof win.Request) { req.url = a.url; req.method = a.method; } else req.url = String(a);
+    var o = args[1];
+    if (o && typeof o === 'object') Object.keys(o).forEach(function (k) { if (typeof o[k] === 'string') req[k] = o[k]; });
+    return req;
+  }
+
+  // Wrap fetch: for matching requests, change(text) -> new text or null (unchanged).
+  function filterFetch(match, change) {
+    if (typeof win.fetch !== 'function' || typeof win.Response !== 'function') return;
+    win.fetch = new Proxy(win.fetch, {
+      apply: function (target, self, args) {
+        var req;
+        try { req = requestInfo(args); } catch (e) { return ReflectApply(target, self, args); }
+        if (!match(req)) return ReflectApply(target, self, args);
+        return ReflectApply(target, self, args).then(function (res) {
+          var type = res.headers && res.headers.get('content-type') || '';
+          if (/^(image|audio|video|font)\//i.test(type)) return res;
+          return res.clone().text().then(function (text) {
+            var out;
+            try { out = change(text); } catch (e) { out = null; }
+            if (typeof out !== 'string') return res;
+            var copy;
+            try { copy = new win.Response(out, { status: res.status, statusText: res.statusText, headers: res.headers }); } catch (e) { return res; }
+            ['url', 'type', 'redirected'].forEach(function (k) { try { ObjectDefine(copy, k, { value: res[k] }); } catch (e) { /* fine */ } });
+            return copy;
+          }, function () { return res; });
+        });
+      }
+    });
+  }
+
+  // Same for XMLHttpRequest: response / responseText give the changed text once the request is done.
+  function filterXhr(match, change) {
+    var X = win.XMLHttpRequest;
+    if (!X || !X.prototype) return;
+    var proto = X.prototype;
+    function descOf(name) { for (var o = proto; o; o = Object.getPrototypeOf(o)) { var d = ObjectGetDesc(o, name); if (d) return d; } return null; }
+    var dText = descOf('responseText'), dRes = descOf('response');
+    if (!dText || !dText.get || !dRes || !dRes.get) return;
+    var info = new WeakMap();
+    var origOpen = proto.open;
+    proto.open = function (method, url) {
+      try { info.set(this, { req: { method: String(method), url: String(url) }, out: undefined }); } catch (e) { /* fine */ }
+      return ReflectApply(origOpen, this, arguments);
+    };
+    function changed(xhr) {
+      var r = info.get(xhr);
+      if (!r || xhr.readyState !== 4) return null;
+      if (r.out === undefined) {
+        r.out = null;
+        try {
+          if (match(r.req)) {
+            var kind = xhr.responseType;
+            if (kind === '' || kind === 'text') {
+              var t = ReflectApply(dText.get, xhr, []);
+              var o = typeof t === 'string' ? change(t) : null;
+              if (typeof o === 'string') r.out = { text: o, res: o };
+            } else if (kind === 'json') {
+              var j = ReflectApply(dRes.get, xhr, []);
+              var o2 = j === null || j === undefined ? null : change(JSONStringify(j));
+              if (typeof o2 === 'string') r.out = { text: o2, res: JSONParse(o2) };
+            }
+          }
+        } catch (e) { r.out = null; }
+      }
+      return r.out;
+    }
+    ObjectDefine(proto, 'responseText', {
+      configurable: true, enumerable: dText.enumerable,
+      get: function () { var c = changed(this); return c ? c.text : ReflectApply(dText.get, this, []); }
+    });
+    ObjectDefine(proto, 'response', {
+      configurable: true, enumerable: dRes.enumerable,
+      get: function () { var c = changed(this); return c ? c.res : ReflectApply(dRes.get, this, []); }
+    });
+  }
+
+  // json-prune-fetch-response / json-prune-xhr-response (remove, required, "propsToMatch", spec)
+  function jsonPruneChange(remove, required) {
+    var prune = pruner(remove, required);
+    if (!prune) return null;
+    return function (text) {
+      var obj = JSONParse(text);
+      return prune(obj) ? JSONStringify(obj) : null;
+    };
+  }
+  function jsonPruneFetchResponse(remove, required) {
+    var change = jsonPruneChange(remove, required);
+    if (change) filterFetch(matcherFromVarargs([].slice.call(arguments, 2)), change);
+  }
+  function jsonPruneXhrResponse(remove, required) {
+    var change = jsonPruneChange(remove, required);
+    if (change) filterXhr(matcherFromVarargs([].slice.call(arguments, 2)), change);
+  }
+
+  // trusted-replace-fetch-response / trusted-replace-xhr-response (pattern, replacement, url spec)
+  function replaceFetchResponse(pattern, replacement, spec) {
+    var change = textReplacer(pattern, replacement);
+    if (change) filterFetch(requestMatcher(spec), change);
+  }
+  function replaceXhrResponse(pattern, replacement, spec) {
+    var change = textReplacer(pattern, replacement);
+    if (change) filterXhr(requestMatcher(spec), change);
+  }
+
+  // trusted-prevent-dom-bypass (Node.prototype.appendChild, fetch): a frame the page adds gets this
+  // page's (filtered) fetch, so the page can't take an untouched one from a fresh frame.
+  var BYPASS_METHODS = /^(Node\.prototype\.(appendChild|insertBefore|replaceChild)|Element\.prototype\.(append|prepend|after|before|replaceWith|insertAdjacentElement))$/;
+  function preventDomBypass(methodPath, prop) {
+    methodPath = String(methodPath || '');
+    prop = String(prop || '');
+    if (!BYPASS_METHODS.test(methodPath) || !/^[A-Za-z_$][\w$]*$/.test(prop)) return;
+    var parts = methodPath.split('.');
+    var owner = win[parts[0]] && win[parts[0]].prototype;
+    var name = parts[2];
+    if (!owner || typeof owner[name] !== 'function') return;
+    function fix(node) {
+      if (!node || node.nodeType !== 1) return;
+      var frames = node.nodeName === 'IFRAME' ? [node] : [];
+      if (node.querySelectorAll) { var l = node.querySelectorAll('iframe'); for (var i = 0; i < l.length; i++) frames.push(l[i]); }
+      frames.forEach(function (f) {
+        try {
+          var cw = f.contentWindow;
+          if (cw && cw !== win && win[prop] !== undefined) ObjectDefine(cw, prop, { value: win[prop], configurable: true, writable: true });
+        } catch (e) { /* another site's frame: nothing to do */ }
+      });
+    }
+    owner[name] = new Proxy(owner[name], {
+      apply: function (target, self, args) {
+        var out = ReflectApply(target, self, args);
+        for (var i = 0; i < args.length; i++) fix(args[i]);
         return out;
       }
     });
@@ -448,6 +664,11 @@
     'no-fetch-if': noFetchIf,
     'no-xhr-if': noXhrIf,
     'json-prune': jsonPrune,
+    'json-prune-fetch-response': jsonPruneFetchResponse,
+    'json-prune-xhr-response': jsonPruneXhrResponse,
+    'trusted-replace-fetch-response': replaceFetchResponse,
+    'trusted-replace-xhr-response': replaceXhrResponse,
+    'trusted-prevent-dom-bypass': preventDomBypass,
     'remove-node-text': removeNodeText,
     'replace-node-text': replaceNodeText,
     'remove-attr': removeAttr,
