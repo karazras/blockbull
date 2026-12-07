@@ -426,6 +426,24 @@
   "siteSw_nocosmetic": {
     "message": "Don't hide elements on this site"
   },
+  "cmdPick": {
+    "message": "Hide an element on this page"
+  },
+  "cmdZap": {
+    "message": "Remove an element for now"
+  },
+  "cmdToggle": {
+    "message": "Turn BlockBull on or off on this site"
+  },
+  "optShortcuts": {
+    "message": "Keyboard shortcuts"
+  },
+  "optShortcutsLead": {
+    "message": "To change them, open brave://extensions/shortcuts in the address bar."
+  },
+  "optShortcutNone": {
+    "message": "not set"
+  },
   "siteDomains": {
     "message": "Other sites this page uses"
   },

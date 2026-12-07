@@ -461,7 +461,7 @@ async function startPicker(tabId, mode) {
   if (!host) return 'unavailable';
   if (mode !== 'zap') {
     var s = await getSettings();
-    if (TSBWeb.isTwitchHost(host) || !s.web) return 'unavailable';
+    if (TSBWeb.isTwitchHost(host) || !s.web || isOffFor(host, await getSitesOff())) return 'unavailable';
     var entry = {};
     entry['picker:' + tabId] = { host: host, at: Date.now() };
     await chrome.storage.session.set(entry);
@@ -497,6 +497,35 @@ chrome.contextMenus.onClicked.addListener(function (info, tab) {
     // the picker works in the top page; a right-click inside a frame starts the normal picker
     startPicker(tab.id, info.frameId ? 'pick' : 'ctx').catch(function () { /* not allowed here */ });
   }
+});
+
+// ---------- keyboard shortcuts (manifest "commands") ----------
+
+// Same as the popup's "Protected on this site" button: switch the site off/on, then reload it.
+async function toggleSite(tab) {
+  var host = hostOf(tab.url);
+  if (!host || TSBWeb.isTwitchHost(host)) return;
+  var s = await getSettings();
+  if (!s.web) return;
+  var list = await getSitesOff();
+  var wasOff = isOffFor(host, list);
+  list = list.filter(function (e) { return !isOffFor(host, [e]); });
+  if (!wasOff) list.unshift(host); // newest first, so a full list never drops it
+  await chrome.storage.local.set({ sitesOff: TSBWeb.cleanSites(list) });
+  await serial(syncSites); // the rule must be in place before the page loads again
+  await chrome.tabs.reload(tab.id);
+}
+
+chrome.commands.onCommand.addListener(function (command, tab) {
+  var got = tab && typeof tab.id === 'number' ? Promise.resolve(tab)
+    : chrome.tabs.query({ active: true, currentWindow: true }).then(function (t) { return t[0]; });
+  got.then(function (t) {
+    if (!t || typeof t.id !== 'number') return null;
+    if (command === 'pick-element') return startPicker(t.id, 'pick');
+    if (command === 'zap-element') return startPicker(t.id, 'zap');
+    if (command === 'toggle-site') return toggleSite(t);
+    return null;
+  }).catch(function () { /* not allowed on this page */ });
 });
 
 async function addPicked(sender, selector) {
