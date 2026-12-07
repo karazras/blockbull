@@ -38,7 +38,7 @@ BlockBull is a fast, private ad blocker for every website.
 • My filters: write your own rules, in the same format as other well-known blockers: block a domain with ||example.com^, hide something with example.com##.banner, or use advanced filters such as :has-text(), :upward(), :remove() and :style().
 • Your choice, per site: switch blocking off for any site in one click, and manage that list in Settings.
 • Backup: export all your settings and filters to a file and import them on another computer. Or switch on sync to keep them the same on your computers through your browser's own sync.
-• Works on hard sites too. Example: Twitch puts ads inside the video stream, so BlockBull uses a special filter there. It switches the player to an ad-free version of the same stream, or covers and mutes the player until the break is over, so the stream never freezes. It can also claim your Twitch drops for you while you watch.
+• Works on hard sites too. Example: Twitch puts ads inside the video stream, so BlockBull uses a special filter there. It switches the player to an ad-free version of the same stream; if there is none, the ad plays and the stream comes back on its own, never frozen (in Settings you can have BlockBull cover and mute it instead). It can also claim your Twitch drops for you while you watch.
 • Simple panel: see how many requests were blocked on the page, switch the site off, hide an element or open Settings.
 
 Privacy first
@@ -74,7 +74,7 @@ BlockBull es un bloqueador de anuncios rápido y privado para todas las webs.
 • Mis filtros: escribe tus propias reglas, con el mismo formato que otros bloqueadores conocidos: bloquea un dominio con ||ejemplo.com^, oculta algo con ejemplo.com##.banner o usa filtros avanzados como :has-text(), :upward(), :remove() y :style().
 • Tú decides en cada web: apaga el bloqueo en cualquier web con un clic y gestiona esa lista en Ajustes.
 • Copia de seguridad: exporta todos tus ajustes y filtros a un archivo e impórtalos en otro ordenador. O activa la sincronización para tenerlos igual en tus ordenadores con la sincronización del propio navegador.
-• Funciona también en webs difíciles. Por ejemplo, Twitch mete los anuncios dentro del vídeo, así que BlockBull usa allí un filtro especial: cambia el reproductor a una versión del mismo directo sin anuncios o, si no la hay, lo tapa y lo silencia hasta que acaba la pausa, sin que el directo se congele. También puede reclamar tus drops de Twitch mientras ves.
+• Funciona también en webs difíciles. Por ejemplo, Twitch mete los anuncios dentro del vídeo, así que BlockBull usa allí un filtro especial: cambia el reproductor a una versión del mismo directo sin anuncios; si no la hay, se ve el anuncio y el directo vuelve solo, sin congelarse (en Ajustes puedes elegir que BlockBull lo tape y lo silencie). También puede reclamar tus drops de Twitch mientras ves.
 • Panel sencillo: mira cuántas peticiones se han bloqueado en la página, apágalo en esa web, oculta un elemento o abre Ajustes.
 
 Privacidad ante todo

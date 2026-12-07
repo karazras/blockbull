@@ -18,7 +18,7 @@
   var CHANNEL = 'tsb-worker-v1';
   var ORIGIN = location.origin;
   var tabId = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : String(Math.random()).slice(2);
-  var cfg = { ads: true, coverTitle: 'Twitch ad covered', coverText: 'BlockBull hides and mutes it. The stream comes back on its own.' };
+  var cfg = { ads: true, cover: false, coverTitle: 'Twitch ad covered', coverText: 'BlockBull hides and mutes it. The stream comes back on its own.' };
 
   var bc = null;
   try {
@@ -37,16 +37,18 @@
     var d = e.data;
     if (!d || d[TAG] !== 'cfg' || typeof d.ads !== 'boolean') return;
     cfg.ads = d.ads;
+    cfg.cover = d.cover === true;
     if (typeof d.coverTitle === 'string' && d.coverTitle) cfg.coverTitle = d.coverTitle.slice(0, 120);
     if (typeof d.coverText === 'string' && d.coverText) cfg.coverText = d.coverText.slice(0, 200);
-    if (!cfg.ads) uncover();
+    if (!cfg.ads || !cfg.cover) uncover();
     if (bc) bc.postMessage({ type: 'cfg', tabId: tabId, ads: cfg.ads });
   });
   window.postMessage({ __tsb: 'hello' }, ORIGIN); // ask bridge.js for settings in case it loaded first
 
   // ---------- cover ----------
   // When Twitch serves an ad on every version of the stream, the worker lets it play (cutting it froze the
-  // video and a reload showed "offline"). The player is covered and muted until the break is over.
+  // video and a reload showed "offline"). By default the ad is simply shown; with "Cover Twitch ads that
+  // can't be removed" on (settings page) the player is covered and muted until the break is over.
   var COVER_ATTR = 'data-blockbull-cover';
   var SAFETY_MS = 20000;   // the worker repeats "on" every playlist refresh; silence means it is gone
   var MAX_TAIL_MS = 30000; // never wait longer than this for the buffered end of the ad
@@ -91,7 +93,7 @@
   }
 
   function coverOn() {
-    if (!cfg.ads) return;
+    if (!cfg.ads || !cfg.cover) return;
     clearTimeout(cover.off); cover.off = 0;
     clearTimeout(cover.safety); cover.safety = setTimeout(uncover, SAFETY_MS);
     cover.on = true;

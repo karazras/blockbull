@@ -8,6 +8,12 @@
   "popupAds": {
     "message": "Pubs Twitch"
   },
+  "optCoverAds": {
+    "message": "Masquer les pubs Twitch impossibles à retirer"
+  },
+  "optCoverAdsHint": {
+    "message": "Parfois Twitch met la pub dans toutes les versions du live. Désactivé : tu vois la pub, puis le live. Activé : BlockBull la masque et coupe le son jusqu’à la fin."
+  },
   "popupDrops": {
     "message": "Récupérer les drops auto"
   },

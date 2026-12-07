@@ -5,8 +5,8 @@
  *   1. When a playlist has the "stitched" ad marker, ask Twitch for a new playback token with another
  *      player type (embed, popout, autoplay, picture-by-picture), which often comes without ads.
  *   2. Serve that ad-free playlist (same quality when possible) instead of the original.
- *   3. If every backup also has ads, let Twitch's own playlist through and tell the page, which covers and
- *      mutes the player until the break ends. (Cutting the ad segments instead froze the video for the
+ *   3. If every backup also has ads, let Twitch's own playlist through and tell the page (which shows the ad,
+ *      or covers and mutes the player until the break ends if the user chose that in the settings). (Cutting the ad segments instead froze the video for the
  *      whole break, and a reload during it showed the channel as offline.)
  * Everything stays local: requests only go to Twitch's own servers, anonymously (no login token).
  * Must stay self-contained: no references outside this function.

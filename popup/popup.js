@@ -299,14 +299,12 @@
   }
 
   function save() {
-    settings = TSBSettings.clean({
-      lists: settings.lists, // set in the settings page: keep as is
-      advanced: settings.advanced,
+    settings = TSBSettings.clean(Object.assign({}, settings, { // what only the settings page sets stays as is
       ads: $('ads').checked,
       web: $('web').checked,
       drops: $('drops').checked,
       intervalMin: parseInt($('interval').value, 10)
-    });
+    }));
     chrome.storage.local.set({ settings: settings });
     render();
   }

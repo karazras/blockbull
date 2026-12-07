@@ -25,7 +25,7 @@ Bloqueador de anuncios para Brave y Chrome, al estilo de uBlock Origin Lite:
 - **Webs desactivadas.** Apagas el bloqueo en una web desde el panel, y la lista se puede editar en ajustes.
 - **Funciona también en webs difíciles, como Twitch.** Twitch mete los anuncios dentro del vídeo, así que ahí BlockBull usa un filtro especial:
   - Cuando empieza un anuncio, cambia a otra versión del mismo directo sin anuncios y con el mismo formato de vídeo.
-  - Si no hay ninguna, tapa el reproductor y lo silencia hasta que acaba la pausa.
+  - Si no hay ninguna, deja ver el anuncio de Twitch y luego sigue el directo. En ajustes puedes elegir que lo tape y lo silencie hasta que acabe la pausa.
   - Además puede reclamar tus drops solo.
 
 Todo funciona en tu navegador: sin servidores propios, sin recoger datos y sin tocar tu contraseña ni tu sesión.
@@ -90,7 +90,7 @@ Para volver a generar el icono y las imágenes de la tienda desde `assets/`:
 | `src/settings.js` | Ajustes por defecto y su validación |
 | `src/hls-utils.js` | Twitch: lee y limpia las listas de vídeo (HLS) y elige calidades del mismo formato |
 | `src/worker-core.js` | Twitch: filtro dentro del reproductor, cambia a la versión sin anuncios |
-| `src/main-world.js` | Twitch: mete el filtro en el reproductor y tapa el vídeo si hace falta |
+| `src/main-world.js` | Twitch: mete el filtro en el reproductor y, si lo eliges en ajustes, tapa los anuncios que no se pueden quitar |
 | `src/bridge.js` | Twitch: pasa los ajustes a la página y los contadores a la extensión |
 | `src/drops.js` | Twitch: pulsa "Reclamar" en el inventario de drops |
 | `scripts/build-rules.js` | Descarga las listas y genera `rules/` |

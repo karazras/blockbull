@@ -8,6 +8,12 @@
   "popupAds": {
     "message": "Anuncios de Twitch"
   },
+  "optCoverAds": {
+    "message": "Tapar los anuncios de Twitch que no se pueden quitar"
+  },
+  "optCoverAdsHint": {
+    "message": "A veces Twitch mete el anuncio en todas las versiones del directo. Apagado: ves el anuncio y luego el directo. Encendido: BlockBull lo tapa y lo silencia hasta que acaba."
+  },
   "popupDrops": {
     "message": "Drops automáticos"
   },

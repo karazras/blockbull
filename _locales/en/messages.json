@@ -8,6 +8,12 @@
   "popupAds": {
     "message": "Twitch ads"
   },
+  "optCoverAds": {
+    "message": "Cover Twitch ads that can't be removed"
+  },
+  "optCoverAdsHint": {
+    "message": "Sometimes Twitch puts the ad in every version of the stream. Off: you see the ad and then the stream. On: BlockBull covers and mutes it until it ends."
+  },
   "popupDrops": {
     "message": "Auto-claim drops"
   },
