@@ -556,9 +556,8 @@
     }
     function fix(node) {
       if (!node) return;
-      var t = node.nodeType;
-      if (t !== 1 && t !== 11) return; // element, or a fragment (frames inside it get added with it)
-      if (t === 1 && node.nodeName === 'IFRAME') fixFrame(node);
+      if (node.nodeType !== 1) return;
+      if (node.nodeName === 'IFRAME') fixFrame(node);
       // most added elements have no children: no search at all for them
       if (node.firstElementChild && node.querySelectorAll) {
         var l = node.querySelectorAll('iframe');
@@ -567,8 +566,18 @@
     }
     owner[name] = new Proxy(owner[name], {
       apply: function (target, self, args) {
+        // a fragment is empty once added: note the frames inside it before
+        var held = null;
+        for (var j = 0; j < args.length; j++) {
+          var a = args[j];
+          if (a && a.nodeType === 11 && a.firstElementChild) {
+            var l = a.querySelectorAll('iframe');
+            for (var k = 0; k < l.length; k++) (held || (held = [])).push(l[k]);
+          }
+        }
         var out = ReflectApply(target, self, args);
         for (var i = 0; i < args.length; i++) fix(args[i]);
+        if (held) for (var m = 0; m < held.length; m++) fixFrame(held[m]);
         return out;
       }
     });
