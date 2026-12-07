@@ -74,15 +74,17 @@
         var res = (a.RESOLUTION || '').split('x');
         var url;
         try { url = new URL(uri, baseUrl).href; } catch (e) { continue; }
+        // Quality name: VIDEO= in older lists, only STABLE-VARIANT-ID / IVS-NAME in current ones.
+        var name = a.VIDEO || a['STABLE-VARIANT-ID'] || a['IVS-NAME'] || '';
         out.push({
           url: url,
           width: parseInt(res[0], 10) || 0,
           height: parseInt(res[1], 10) || 0,
           fps: parseFloat(a['FRAME-RATE']) || 0,
           bandwidth: parseInt(a.BANDWIDTH, 10) || 0,
-          video: a.VIDEO || '',
+          video: name,
           codecs: a.CODECS || '',
-          family: a.VIDEO === 'audio_only' ? 'audio' : videoFamily(a.CODECS)
+          family: name === 'audio_only' ? 'audio' : videoFamily(a.CODECS)
         });
       }
       return out;
