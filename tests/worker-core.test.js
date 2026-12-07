@@ -551,3 +551,25 @@ test('a clean playlist of another quality does not end the break of the one with
   assert.equal(posted.filter((p) => p.type === 'ad-end').length, 0);
   assert.equal(hook.channels.get('somechannel').failAt.size, 1); // the retry pause is kept
 });
+
+test('1440p HEVC with no ad-free HEVC anywhere: the page is asked to drop to 1080p60 and the ad is held back', async () => {
+  const { scope, posted } = makeScope([
+    ['https://gql.twitch.tv/gql', tokenReply],
+    ['https://usher.ttvnw.net/', (url) => ({ body: url.includes('tok-') ? AVC_MASTER('bk') : HEVC_MASTER('o') })],
+    ['https://weaver.hls.ttvnw.net/o-1440', { body: ADS }],
+    ['https://weaver.hls.ttvnw.net/o-1080', { body: ADS }],
+    ['https://weaver.hls.ttvnw.net/bk-1080', { body: CLEAN('bk1080') }]
+  ]);
+  workerMain(INIT, H, scope);
+  await (await scope.fetch(USHER)).text();
+  const out = await (await scope.fetch('https://weaver.hls.ttvnw.net/o-1440.m3u8')).text();
+  assert.equal(H.hasAd(out), false);               // ad held back, not played
+  const ask = posted.find((p) => p.type === 'quality');
+  assert.ok(ask, 'quality request sent');
+  assert.equal(ask.group, '1080p60');
+  assert.equal(ask.height, 1080);
+  assert.equal(posted.some((p) => p.type === 'cover' && p.on), false);
+  // the player switches: its 1080p playlist gets the ad-free backup
+  const after = await (await scope.fetch('https://weaver.hls.ttvnw.net/o-1080.m3u8')).text();
+  assert.match(after, /bk1080\.ts/);
+});

@@ -34,6 +34,7 @@
     var HOLD_MAX_MS = 3500;              // a playlist with nothing but ads waits this much more
     var MEDIA_MAX = 300;                 // playlists remembered (older master lists included)
     var AD_GONE_MS = 8000;               // a break also ends when no playlist had the ad for this long
+    var SWITCH_WAIT_MS = 10000;          // after asking the page for another quality, hold the ad this long
     var VIDEO_HOST_RE = /(^|\.)(ttvnw\.net|live-video\.net)$/;
     var LOGIN_RE = /^[a-z0-9_]{1,25}$/;
     var QUERY = 'query PlaybackAccessToken_Template($login: String!, $playerType: String!) {' +
@@ -73,6 +74,12 @@
       try { scope.console.info('[BlockBull] ' + msg); } catch (e) { /* no console */ }
     }
     function quality(v) { return v ? (v.height || '?') + 'p' + (v.fps ? Math.round(v.fps) : '') + ' ' + (v.family || v.video || '') : '?'; }
+
+    function post(msg) {
+      if (!bc) return;
+      msg.tabId = tabId;
+      try { bc.postMessage(msg); } catch (e) { /* channel closed */ }
+    }
 
     function notify(type, login, on) {
       if (!bc) return;
@@ -289,6 +296,22 @@
       return null;
     }
 
+    // The best rendition of the player's own list that some ad-free version has, in another format than the
+    // one playing (e.g. 1080p60 H.264 when no version without ads carries 1440p HEVC). null if none.
+    function reachableQuality(ch, variant) {
+      var have = {};
+      ch.backups.forEach(function (b) {
+        b.variants.forEach(function (v) { if (v.family && v.family !== 'audio') have[v.family + ':' + v.height] = true; });
+      });
+      var best = null;
+      (ch.variants || []).forEach(function (v) {
+        if (!v.video || v.family === 'audio' || (variant && v.family === variant.family)) return;
+        if (!have[v.family + ':' + v.height]) return;
+        if (!best || v.height > best.height || (v.height === best.height && v.fps > best.fps)) best = v;
+      });
+      return best;
+    }
+
     // false when Twitch already decided this viewer gets no ads (Turbo, subscriber...): keep its version.
     function tokenShowsAds(usherUrl) {
       try {
@@ -340,7 +363,7 @@
       variants.forEach(function (v) { remember(v.url, { login: login, variant: v }); });
       var prev = channels.get(login);
       channels.set(login, {
-        usherUrl: url, primary: usedPrimary,
+        usherUrl: url, primary: usedPrimary, variants: variants,
         pending: prev ? prev.pending : new Map(),  // a search already running is shared, not started twice
         backups: prev ? prev.backups : new Map(),  // per player type, each kept BACKUP_TTL_MS
         inAd: prev ? prev.inAd : false,            // a master refetch mid-break is still the same break
@@ -362,7 +385,7 @@
         // Over when the playlist that had the ad is clean again (another quality the player also loads
         // may have none), or when no playlist had it for a while.
         if (ch && ch.inAd && (key === ch.adKey || Date.now() - ch.adAt > AD_GONE_MS)) {
-          ch.inAd = false; ch.leaked = false; ch.failAt.clear();
+          ch.inAd = false; ch.leaked = false; ch.askedAt = 0; ch.failAt.clear();
           notify('ad-end', ctx.login);
           note(ctx.login + ': fin de la pausa publicitaria');
         }
@@ -386,6 +409,21 @@
         clean = await Promise.race([search, wait(HOLD_MAX_MS, PENDING)]);
       }
       if (typeof clean !== 'string') {
+        // No ad-free version in this format, but there is one in another quality of the player's list:
+        // ask the page to switch the player to it for the break, and hold the ad back meanwhile.
+        var down = !ch.leaked && clean !== PENDING && reachableQuality(ch, ctx.variant);
+        if (down) {
+          if (!ch.askedAt) {
+            ch.askedAt = Date.now();
+            post({ type: 'quality', login: ctx.login, group: down.video, height: down.height, fps: down.fps || 0 });
+            note(ctx.login + ': sin versión sin anuncios en ' + quality(ctx.variant) + '; se pide al reproductor ' +
+              quality(down) + ' mientras dura el anuncio');
+          }
+          if (Date.now() - ch.askedAt < SWITCH_WAIT_MS) {
+            var held = H.stripAds(text);
+            if (held.kept > 0) return rebuild(res, dropClientAds(held.text, ctx.login));
+          }
+        }
         // No ad-free version: keep the video flowing with Twitch's own playlist; the page shows the ad
         // (or hides it if the user chose that).
         ch.leaked = true;

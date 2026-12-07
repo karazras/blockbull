@@ -28,6 +28,8 @@
       if (!d || d.tabId !== tabId) return;
       if (d.type === 'ad-start') window.postMessage({ __tsb: 'stat', kind: 'ad' }, ORIGIN);
       if (d.type === 'cover') { if (d.on === true) coverOn(); else coverOff(); }
+      if (d.type === 'quality' && cfg.ads) lowerQuality(d);
+      if (d.type === 'ad-end') restoreQuality();
     };
   } catch (e) { bc = null; }
 
@@ -44,6 +46,88 @@
     if (bc) bc.postMessage({ type: 'cfg', tabId: tabId, ads: cfg.ads });
   });
   window.postMessage({ __tsb: 'hello' }, ORIGIN); // ask bridge.js for settings in case it loaded first
+
+  // ---------- quality during a break ----------
+  // Some channels have a quality (e.g. 1440p HEVC) that no ad-free version carries. The worker then asks
+  // for one that does (e.g. 1080p60); the player is switched to it for the break and set back after.
+  var saved = null;          // { auto, group } of the quality before the break
+  var restoreTimer = 0;
+  var RESTORE_MAX_MS = 5 * 60 * 1000; // set back even if the end of the break is never seen
+
+  function say(msg) { try { console.info('[BlockBull] ' + msg); } catch (e) { /* no console */ } }
+
+  function isPlayer(x) {
+    return x && typeof x === 'object' && typeof x.getQualities === 'function' && typeof x.setQuality === 'function';
+  }
+
+  // Twitch's player object, found through React's data on the video element (walking up), or else the
+  // whole React tree. null if not found.
+  function findPlayer() {
+    var video = document.querySelector('[data-a-target="video-player"] video') || document.querySelector('video');
+    var keys = video ? Object.keys(video) : [];
+    for (var i = 0; i < keys.length; i++) {
+      if (keys[i].indexOf('__reactFiber') !== 0) continue;
+      for (var f = video[keys[i]], up = 0; f && up < 200; f = f.return, up++) {
+        var mp = f.memoizedProps && f.memoizedProps.mediaPlayerInstance;
+        if (isPlayer(mp)) return mp;
+        var sp = f.stateNode && f.stateNode.props && f.stateNode.props.mediaPlayerInstance;
+        if (isPlayer(sp)) return sp;
+      }
+    }
+    var root = document.getElementById('root');
+    if (!root) return null;
+    var rk = Object.keys(root).filter(function (k) { return k.indexOf('__reactContainer') === 0; })[0];
+    var stack = rk ? [root[rk]] : [];
+    for (var seen = 0; stack.length && seen < 60000; seen++) {
+      var n = stack.pop();
+      var p = (n.memoizedProps && n.memoizedProps.mediaPlayerInstance) ||
+        (n.stateNode && n.stateNode.props && n.stateNode.props.mediaPlayerInstance);
+      if (isPlayer(p)) return p;
+      if (n.sibling) stack.push(n.sibling);
+      if (n.child) stack.push(n.child);
+    }
+    return null;
+  }
+
+  function qualityList(player) {
+    try { var q = player.getQualities(); return Array.isArray(q) ? q : []; } catch (e) { return []; }
+  }
+
+  function lowerQuality(d) {
+    if (typeof d.group !== 'string' || !d.group) return;
+    var player = findPlayer();
+    if (!player) { say('no se pudo cambiar la calidad: reproductor no encontrado'); return; }
+    var list = qualityList(player);
+    var target = list.filter(function (q) { return q && q.group === d.group; })[0] ||
+      list.filter(function (q) { return q && q.height === d.height && /^avc1/.test(q.codecs || ''); })[0];
+    if (!target) { say('no se pudo cambiar la calidad: ' + d.group + ' no está en la lista'); return; }
+    var now = null;
+    try { now = player.getQuality(); } catch (e) { /* unknown */ }
+    if (now && now.group === target.group) return;
+    if (!saved) {
+      var auto = false;
+      try { auto = typeof player.isAutoQualityMode === 'function' && player.isAutoQualityMode(); } catch (e) { /* manual */ }
+      saved = { auto: auto, group: now && now.group };
+    }
+    try { player.setQuality(target); } catch (e) { say('no se pudo cambiar la calidad'); return; }
+    say('calidad bajada a ' + (target.name || target.group) + ' mientras dura el anuncio');
+    clearTimeout(restoreTimer);
+    restoreTimer = setTimeout(restoreQuality, RESTORE_MAX_MS);
+  }
+
+  function restoreQuality() {
+    clearTimeout(restoreTimer);
+    if (!saved) return;
+    var s = saved;
+    saved = null;
+    var player = findPlayer();
+    if (!player) return;
+    try {
+      if (s.auto && typeof player.setAutoQualityMode === 'function') { player.setAutoQualityMode(true); say('calidad devuelta a automática'); return; }
+      var back = qualityList(player).filter(function (q) { return q && q.group === s.group; })[0];
+      if (back) { player.setQuality(back); say('calidad devuelta a ' + (back.name || back.group)); }
+    } catch (e) { /* leave it */ }
+  }
 
   // ---------- cover ----------
   // When Twitch serves an ad on every version of the stream, the worker lets it play (cutting it froze the
