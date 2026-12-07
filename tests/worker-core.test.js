@@ -573,3 +573,46 @@ test('1440p HEVC with no ad-free HEVC anywhere: the page is asked to drop to 108
   const after = await (await scope.fetch('https://weaver.hls.ttvnw.net/o-1080.m3u8')).text();
   assert.match(after, /bk1080\.ts/);
 });
+
+test('the H.264 quality to switch to may have another height than the ad-free versions have (936p vs 1080p)', async () => {
+  const OWN = '#EXTM3U\n' +
+    '#EXT-X-STREAM-INF:BANDWIDTH=9000000,RESOLUTION=2560x1440,CODECS="hev1.1.6.L150.90,mp4a.40.2",VIDEO="chunked",FRAME-RATE=60.000\n' +
+    'https://weaver.hls.ttvnw.net/o-1440.m3u8\n' +
+    '#EXT-X-STREAM-INF:BANDWIDTH=5000000,RESOLUTION=1664x936,CODECS="avc1.64002A,mp4a.40.2",VIDEO="936p60",FRAME-RATE=60.000\n' +
+    'https://weaver.hls.ttvnw.net/o-936.m3u8\n';
+  const { scope, posted } = makeScope([
+    ['https://gql.twitch.tv/gql', tokenReply],
+    ['https://usher.ttvnw.net/', (url) => ({ body: url.includes('tok-') ? AVC_MASTER('bk') : OWN })],
+    ['https://weaver.hls.ttvnw.net/o-1440', { body: ADS }],
+    ['https://weaver.hls.ttvnw.net/o-936', { body: ADS }],
+    ['https://weaver.hls.ttvnw.net/bk-1080', { body: CLEAN('bk1080') }]
+  ]);
+  workerMain(INIT, H, scope);
+  await (await scope.fetch(USHER)).text();
+  const out = await (await scope.fetch('https://weaver.hls.ttvnw.net/o-1440.m3u8')).text();
+  assert.equal(H.hasAd(out), false);
+  const ask = posted.find((p) => p.type === 'quality');
+  assert.ok(ask, 'quality request sent');
+  assert.equal(ask.group, '936p60');
+  const after = await (await scope.fetch('https://weaver.hls.ttvnw.net/o-936.m3u8')).text();
+  assert.match(after, /bk1080\.ts/);
+});
+
+test('only HEVC in the player and none ad-free: no quality request, a note says why, the ad plays', async () => {
+  const OWN = '#EXTM3U\n' +
+    '#EXT-X-STREAM-INF:BANDWIDTH=9000000,RESOLUTION=2560x1440,CODECS="hev1.1.6.L150.90,mp4a.40.2",VIDEO="chunked",FRAME-RATE=60.000\n' +
+    'https://weaver.hls.ttvnw.net/o-1440.m3u8\n';
+  const { scope, posted } = makeScope([
+    ['https://gql.twitch.tv/gql', tokenReply],
+    ['https://usher.ttvnw.net/', (url) => ({ body: url.includes('tok-') ? AVC_MASTER('bk') : OWN })],
+    ['https://weaver.hls.ttvnw.net/o-1440', { body: ADS }]
+  ]);
+  const notes = [];
+  scope.console = { info: (m) => notes.push(m) };
+  workerMain(INIT, H, scope);
+  await (await scope.fetch(USHER)).text();
+  assert.ok(notes.some((n) => /calidades: 1440p60 hevc/.test(n)), notes.join('\n'));
+  await (await scope.fetch('https://weaver.hls.ttvnw.net/o-1440.m3u8')).text();
+  assert.equal(posted.some((p) => p.type === 'quality'), false);
+  assert.ok(notes.some((n) => /tampoco se puede cambiar de calidad/.test(n)), notes.join('\n'));
+});

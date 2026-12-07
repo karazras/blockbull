@@ -296,17 +296,18 @@
       return null;
     }
 
-    // The best rendition of the player's own list that some ad-free version has, in another format than the
-    // one playing (e.g. 1080p60 H.264 when no version without ads carries 1440p HEVC). null if none.
+    // The best rendition of the player's own list in a format some ad-free version has, other than the one
+    // playing (e.g. 1080p60 H.264 when no version without ads carries 1440p HEVC). The backup's closest
+    // height of that format is used for it later. null if none.
     function reachableQuality(ch, variant) {
       var have = {};
       ch.backups.forEach(function (b) {
-        b.variants.forEach(function (v) { if (v.family && v.family !== 'audio') have[v.family + ':' + v.height] = true; });
+        b.variants.forEach(function (v) { if (v.family && v.family !== 'audio') have[v.family] = true; });
       });
       var best = null;
       (ch.variants || []).forEach(function (v) {
-        if (!v.video || v.family === 'audio' || (variant && v.family === variant.family)) return;
-        if (!have[v.family + ':' + v.height]) return;
+        if (!v.video || !v.family || v.family === 'audio' || (variant && v.family === variant.family)) return;
+        if (!have[v.family]) return;
         if (!best || v.height > best.height || (v.height === best.height && v.fps > best.fps)) best = v;
       });
       return best;
@@ -358,7 +359,8 @@
           if (alt && alt.text) { text = alt.text; variants = alt.variants; usedPrimary = primaryType; } else whyNot = alt.reason;
         } catch (e) { whyNot = 'falló'; }
       }
-      note(login + ': se ve la versión ' + (usedPrimary || 'site') + (whyNot ? ' (' + primaryType + ' no usada: ' + whyNot + ')' : ''));
+      note(login + ': se ve la versión ' + (usedPrimary || 'site') + (whyNot ? ' (' + primaryType + ' no usada: ' + whyNot + ')' : '') +
+        '; calidades: ' + variants.map(quality).join(', '));
       // Older lists stay known: the player may keep asking for them after a new master list.
       variants.forEach(function (v) { remember(v.url, { login: login, variant: v }); });
       var prev = channels.get(login);
@@ -426,6 +428,10 @@
         }
         // No ad-free version: keep the video flowing with Twitch's own playlist; the page shows the ad
         // (or hides it if the user chose that).
+        if (!ch.leaked && clean !== PENDING && !down) {
+          note(ctx.login + ': tampoco se puede cambiar de calidad: ninguna de las del reproductor (' +
+            (ch.variants || []).map(quality).join(', ') + ') está en una versión sin anuncios');
+        }
         ch.leaked = true;
         note(ctx.login + ': anuncio mostrado, no hay versión sin anuncios: ' + (clean === PENDING ? 'la búsqueda sigue en marcha' : (ch.lastWhy || 'esperando para volver a buscar')));
         setCover(ch, true, ctx.login);
