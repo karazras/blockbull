@@ -623,5 +623,68 @@
   },
   "optNoRoom": {
     "message": "Il browser non ha spazio per le regole di questa lista. Disattiva un’altra lista e riprova."
+  },
+  "optKeepPlaying": {
+    "message": "Qualità piena in background"
+  },
+  "optKeepPlayingHint": {
+    "message": "Quando cambi scheda, Twitch abbassa la qualità o mette in pausa il video. Così crede che la scheda sia ancora visibile."
+  },
+  "optAutoStart": {
+    "message": "Premi «Inizia a guardare» da solo"
+  },
+  "optAutoStartHint": {
+    "message": "Alcune dirette partono dietro un avviso sui contenuti. BlockBull preme il pulsante per te."
+  },
+  "optAutoMature": {
+    "message": "Accetta l'avviso 18+ da solo"
+  },
+  "optAutoMatureHint": {
+    "message": "Attivalo solo se sei maggiorenne. Preme il pulsante delle dirette per adulti."
+  },
+  "historyTitle": {
+    "message": "Ultime pubblicità"
+  },
+  "historyEmpty": {
+    "message": "Ancora niente. Qui compare cosa ha fatto BlockBull in ogni pausa pubblicitaria di Twitch."
+  },
+  "dropsLeft": {
+    "message": "min al drop"
+  },
+  "dropsReady": {
+    "message": "pronto da riscattare"
+  },
+  "dropsUpdated": {
+    "message": "Aggiornato alle"
+  },
+  "logTitle": {
+    "message": "Registro di questa scheda"
+  },
+  "logEmpty": {
+    "message": "Ancora niente di bloccato. Ricarica la pagina per vederlo dall’inizio."
+  },
+  "logDevOnly": {
+    "message": "Il browser mostra gli indirizzi bloccati solo alle estensioni caricate in modalità sviluppatore."
+  },
+  "btnClear": {
+    "message": "Svuota"
+  },
+  "logBlocked": {
+    "message": "Bloccato"
+  },
+  "logAllowed": {
+    "message": "Consentito"
+  },
+  "logCleaned": {
+    "message": "Ripulito"
+  },
+  "logMine": {
+    "message": "I miei filtri e liste aggiunte"
+  },
+  "logSite": {
+    "message": "Impostazioni del sito"
+  },
+  "noteEmbed": {
+    "message": "Player su un altro sito"
   }
 }

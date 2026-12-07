@@ -284,6 +284,7 @@
     $('ads').checked = settings.ads;
     $('coverAds').checked = settings.coverAds;
     $('coverAds').disabled = !settings.ads;
+    TSBSettings.TWITCH_SWITCHES.forEach(function (k) { $(k).checked = settings[k]; });
     $('drops').checked = settings.drops;
     $('interval').value = String(settings.intervalMin);
     $('interval').disabled = !settings.drops;
@@ -294,6 +295,9 @@
 
   $('ads').addEventListener('change', function () { saveSettings({ ads: $('ads').checked }); });
   $('coverAds').addEventListener('change', function () { saveSettings({ coverAds: $('coverAds').checked }); });
+  TSBSettings.TWITCH_SWITCHES.forEach(function (k) {
+    $(k).addEventListener('change', function () { var p = {}; p[k] = $(k).checked; saveSettings(p); });
+  });
   $('drops').addEventListener('change', function () { saveSettings({ drops: $('drops').checked }); });
   $('interval').addEventListener('change', function () { saveSettings({ intervalMin: parseInt($('interval').value, 10) }); });
   $('reset').addEventListener('click', function () {

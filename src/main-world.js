@@ -11,14 +11,16 @@
 
   var factory = window.__tsbHlsFactory;
   var workerMain = window.__tsbWorkerMain;
-  try { delete window.__tsbHlsFactory; delete window.__tsbWorkerMain; } catch (e) { /* non-configurable */ }
+  var T = window.TSBTools || null; // twitch-tools.js: drops progress
+  try { delete window.__tsbHlsFactory; delete window.__tsbWorkerMain; delete window.TSBTools; } catch (e) { /* non-configurable */ }
   if (typeof factory !== 'function' || typeof workerMain !== 'function') return;
 
   var TAG = '__tsb';
   var CHANNEL = 'tsb-worker-v1';
   var ORIGIN = location.origin;
   var tabId = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : String(Math.random()).slice(2);
-  var cfg = { ads: true, cover: false, coverTitle: 'Twitch ad covered', coverText: 'BlockBull hides and mutes it. The stream comes back on its own.' };
+  var cfg = { ads: true, cover: false, coverTitle: 'Twitch ad covered', coverText: 'BlockBull hides and mutes it. The stream comes back on its own.',
+    keepPlaying: true };
 
   var bc = null;
   try {
@@ -30,6 +32,7 @@
       if (d.type === 'cover') { if (d.on === true) coverOn(); else coverOff(); }
       if (d.type === 'quality' && cfg.ads) lowerQuality(d);
       if (d.type === 'ad-end') restoreQuality();
+      if (d.type === 'note' && typeof d.text === 'string') toHistory(d.text);
     };
   } catch (e) { bc = null; }
 
@@ -42,6 +45,7 @@
     cfg.cover = d.cover === true;
     if (typeof d.coverTitle === 'string' && d.coverTitle) cfg.coverTitle = d.coverTitle.slice(0, 120);
     if (typeof d.coverText === 'string' && d.coverText) cfg.coverText = d.coverText.slice(0, 200);
+    cfg.keepPlaying = d.keepPlaying !== false;
     if (!cfg.ads || !cfg.cover) uncover();
     if (bc) bc.postMessage({ type: 'cfg', tabId: tabId, ads: cfg.ads });
   });
@@ -54,7 +58,12 @@
   var restoreTimer = 0;
   var RESTORE_MAX_MS = 5 * 60 * 1000; // set back even if the end of the break is never seen
 
-  function say(msg) { try { console.info('[BlockBull] ' + msg); } catch (e) { /* no console */ } }
+  // the popup's ad history (bridge.js stores it)
+  function toHistory(msg) { window.postMessage({ __tsb: 'note', text: String(msg).slice(0, 200) }, ORIGIN); }
+  function say(msg) {
+    try { console.info('[BlockBull] ' + msg); } catch (e) { /* no console */ }
+    toHistory(msg);
+  }
 
   function isPlayer(x) {
     return x && typeof x === 'object' && typeof x.getQualities === 'function' && typeof x.setQuality === 'function';
@@ -195,6 +204,43 @@
     cover.off = setTimeout(uncover, Math.min(MAX_TAIL_MS, Math.max(0, tail) * 1000 + 1000));
   }
 
+  // ---------- keep playing in a background tab ----------
+  // Twitch lowers the quality (or pauses) when the tab is hidden. With "keepPlaying" the page is told
+  // the tab is still visible. Added before Twitch's code runs, so this listener is the first to see it.
+  var hiddenDesc = Object.getOwnPropertyDescriptor(Document.prototype, 'hidden');
+  var stateDesc = Object.getOwnPropertyDescriptor(Document.prototype, 'visibilityState');
+  if (hiddenDesc && hiddenDesc.get && stateDesc && stateDesc.get) {
+    var realHidden = function (doc) { try { return hiddenDesc.get.call(doc); } catch (e) { return false; } };
+    try {
+      Object.defineProperty(document, 'hidden', {
+        configurable: true, get: function () { return cfg.keepPlaying ? false : realHidden(this); }
+      });
+      Object.defineProperty(document, 'visibilityState', {
+        configurable: true, get: function () { return cfg.keepPlaying ? 'visible' : stateDesc.get.call(this); }
+      });
+      window.addEventListener('visibilitychange', function (e) {
+        if (cfg.keepPlaying && realHidden(document)) e.stopImmediatePropagation();
+      }, true);
+    } catch (e) { /* leave Twitch's normal behaviour */ }
+  }
+
+  // ---------- drops progress ----------
+  // On the inventory page Twitch asks for your drops itself; a copy of that answer is read here (no
+  // extra request, no token) and the progress goes to the popup through bridge.js.
+  function isInventoryPage() { return location.pathname.replace(/\/+$/, '') === '/drops/inventory'; }
+  function readInventory(input, promise) {
+    if (!T || !isInventoryPage()) return;
+    var u = typeof input === 'string' ? input : (input && input.url) || '';
+    if (String(u).indexOf('https://gql.twitch.tv/') !== 0) return;
+    promise.then(function (res) {
+      if (!res || !res.ok) return;
+      return res.clone().json().then(function (j) {
+        var items = T.parseDropsProgress(j);
+        if (items) window.postMessage({ __tsb: 'drops-progress', items: items }, ORIGIN);
+      });
+    }).catch(function () { /* not JSON, or failed: nothing to read */ });
+  }
+
   function readText(url) {
     var x = new XMLHttpRequest();
     x.open('GET', url, false); // sync on purpose: Worker() must get its URL right away
@@ -229,7 +275,9 @@
   if (typeof origFetch === 'function') {
     window.fetch = function (input, init) {
       try { if (blockedAdUrl(input)) return Promise.reject(new TypeError('Failed to fetch')); } catch (e) { /* fall through */ }
-      return origFetch.apply(this, arguments);
+      var p = origFetch.apply(this, arguments);
+      try { readInventory(input, p); } catch (e) { /* never break the page's request */ }
+      return p;
     };
   }
   var XHR = window.XMLHttpRequest && window.XMLHttpRequest.prototype;

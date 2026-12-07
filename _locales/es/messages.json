@@ -623,5 +623,68 @@
   },
   "optNoRoom": {
     "message": "El navegador no tiene sitio para las reglas de esta lista. Apaga otra lista y vuelve a intentarlo."
+  },
+  "optKeepPlaying": {
+    "message": "Seguir a buena calidad en segundo plano"
+  },
+  "optKeepPlayingHint": {
+    "message": "Cuando cambias de pestaña, Twitch baja la calidad o pausa el vídeo. Con esto cree que la pestaña sigue a la vista."
+  },
+  "optAutoStart": {
+    "message": "Pulsar «Empezar a ver» solo"
+  },
+  "optAutoStartHint": {
+    "message": "Algunos directos salen tapados con un aviso de contenido. BlockBull pulsa el botón por ti."
+  },
+  "optAutoMature": {
+    "message": "Aceptar solo el aviso de mayores de 18"
+  },
+  "optAutoMatureHint": {
+    "message": "Solo enciéndelo si eres mayor de edad. Pulsa por ti el botón de los directos para adultos."
+  },
+  "historyTitle": {
+    "message": "Últimos anuncios"
+  },
+  "historyEmpty": {
+    "message": "Aún no hay nada. Aquí sale lo que hizo BlockBull en cada pausa de Twitch."
+  },
+  "dropsLeft": {
+    "message": "min para el drop"
+  },
+  "dropsReady": {
+    "message": "listo para reclamar"
+  },
+  "dropsUpdated": {
+    "message": "Actualizado a las"
+  },
+  "logTitle": {
+    "message": "Registro de esta pestaña"
+  },
+  "logEmpty": {
+    "message": "Nada bloqueado todavía. Recarga la página para verlo desde el principio."
+  },
+  "logDevOnly": {
+    "message": "El navegador solo enseña las direcciones bloqueadas a extensiones instaladas en modo desarrollador."
+  },
+  "btnClear": {
+    "message": "Vaciar"
+  },
+  "logBlocked": {
+    "message": "Bloqueado"
+  },
+  "logAllowed": {
+    "message": "Permitido"
+  },
+  "logCleaned": {
+    "message": "Limpiado"
+  },
+  "logMine": {
+    "message": "Mis filtros y listas añadidas"
+  },
+  "logSite": {
+    "message": "Ajustes de la web"
+  },
+  "noteEmbed": {
+    "message": "Reproductor en otra web"
   }
 }

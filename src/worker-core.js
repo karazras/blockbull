@@ -72,6 +72,7 @@
       if (msg === lastNote) return;
       lastNote = msg;
       try { scope.console.info('[BlockBull] ' + msg); } catch (e) { /* no console */ }
+      post({ type: 'note', text: msg }); // also kept in the popup's ad history
     }
     function quality(v) { return v ? (v.height || '?') + 'p' + (v.fps ? Math.round(v.fps) : '') + ' ' + (v.family || v.video || '') : '?'; }
 

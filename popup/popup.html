@@ -55,6 +55,16 @@
     </div>
   </details>
 
+  <details class="site-panel" id="logPanel" hidden>
+    <summary><span data-i18n="logTitle"></span><span class="badge" id="logCount" hidden></span></summary>
+    <ul class="log" id="log"></ul>
+    <p class="hint" id="logEmpty" data-i18n="logEmpty" hidden></p>
+    <p class="hint" id="logDev" data-i18n="logDevOnly" hidden></p>
+    <div class="log-bar" id="logBar" hidden>
+      <button class="link" id="logClear" type="button" data-i18n="btnClear"></button>
+    </div>
+  </details>
+
   <div class="list">
     <label class="row">
       <span><b data-i18n="popupWeb"></b><small id="webInfo"></small></span>
@@ -65,6 +75,11 @@
       <span><b data-i18n="popupAds"></b><small id="adsInfo"></small></span>
       <input type="checkbox" role="switch" id="ads">
     </label>
+    <details class="site-panel" id="historyPanel">
+      <summary><span data-i18n="historyTitle"></span></summary>
+      <ul class="log" id="history"></ul>
+      <p class="hint" id="historyEmpty" data-i18n="historyEmpty" hidden></p>
+    </details>
     <label class="row">
       <span><b data-i18n="popupDrops"></b><small id="dropsInfo"></small></span>
       <input type="checkbox" role="switch" id="drops">
@@ -74,6 +89,7 @@
       <select id="interval"></select>
       <button class="link" id="checkNow" type="button" data-i18n="btnCheck"></button>
     </div>
+    <div class="progress-list" id="dropsProgress" hidden></div>
   </div>
 
   <p id="status" role="status"></p>
@@ -86,6 +102,7 @@
   <script src="../src/settings.js"></script>
   <script src="../src/web-rules.js"></script>
   <script src="../src/site-rules.js"></script>
+  <script src="../src/twitch-tools.js"></script>
   <script src="popup.js"></script>
 </body>
 </html>

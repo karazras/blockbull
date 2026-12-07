@@ -20,9 +20,10 @@ const ADS = '#EXTM3U\n#EXT-X-MEDIA-SEQUENCE:9\n#EXT-X-DATERANGE:ID="stitched-ad-
 function makeScope(routes) {
   const calls = [];
   const posted = [];
+  const notes = []; // console notes also go to the page for the popup's ad history
   class FakeBC {
     constructor() { FakeBC.last = this; }
-    postMessage(m) { posted.push(m); }
+    postMessage(m) { if (m.type === 'note') notes.push(m.text); else posted.push(m); }
   }
   const scope = {
     BroadcastChannel: FakeBC,
@@ -38,7 +39,7 @@ function makeScope(routes) {
       return new Response('not found', { status: 404 });
     }
   };
-  return { scope, calls, posted, FakeBC };
+  return { scope, calls, posted, notes, FakeBC };
 }
 
 function tokenReply(_url, opts) {
@@ -61,7 +62,7 @@ test('clean playlists pass through untouched', async () => {
 });
 
 test('ad playlist is swapped for an ad-free backup of the same quality', async () => {
-  const { scope, calls, posted } = makeScope([
+  const { scope, calls, posted, notes } = makeScope([
     ['https://gql.twitch.tv/gql', tokenReply],
     ['https://usher.ttvnw.net/', (url) => ({ body: url.includes('tok-embed') ? masterFor('embed') : masterFor('orig') })],
     ['https://weaver.hls.ttvnw.net/orig-720', { body: ADS }],
@@ -76,6 +77,7 @@ test('ad playlist is swapped for an ad-free backup of the same quality', async (
   assert.equal(gql.opts.credentials, 'omit');
   assert.equal(gql.opts.headers.Authorization, undefined);
   assert.deepEqual(posted.map((p) => p.type), ['ad-start']);
+  assert.ok(notes.some((n) => /anuncio cambiado por la versión/.test(n)), 'the swap is noted for the ad history');
 });
 
 test('if every backup has ads, Twitch\'s playlist plays and the page is told to cover the player', async () => {

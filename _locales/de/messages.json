@@ -623,5 +623,68 @@
   },
   "optNoRoom": {
     "message": "Im Browser ist kein Platz mehr für die Regeln dieser Liste. Schalte eine andere Liste aus und versuche es erneut."
+  },
+  "optKeepPlaying": {
+    "message": "Volle Qualität im Hintergrund"
+  },
+  "optKeepPlayingHint": {
+    "message": "Wenn du den Tab wechselst, senkt Twitch die Qualität oder pausiert das Video. Damit glaubt es, der Tab sei noch sichtbar."
+  },
+  "optAutoStart": {
+    "message": "„Ansehen“ automatisch drücken"
+  },
+  "optAutoStartHint": {
+    "message": "Manche Streams starten hinter einer Inhaltswarnung. BlockBull drückt den Knopf für dich."
+  },
+  "optAutoMature": {
+    "message": "18+-Warnung automatisch bestätigen"
+  },
+  "optAutoMatureHint": {
+    "message": "Nur einschalten, wenn du volljährig bist. Drückt den Knopf bei Streams für Erwachsene."
+  },
+  "historyTitle": {
+    "message": "Letzte Werbepausen"
+  },
+  "historyEmpty": {
+    "message": "Noch nichts. Hier steht, was BlockBull in jeder Twitch-Werbepause getan hat."
+  },
+  "dropsLeft": {
+    "message": "Min. bis zum Drop"
+  },
+  "dropsReady": {
+    "message": "bereit zum Abholen"
+  },
+  "dropsUpdated": {
+    "message": "Aktualisiert um"
+  },
+  "logTitle": {
+    "message": "Protokoll dieses Tabs"
+  },
+  "logEmpty": {
+    "message": "Noch nichts blockiert. Lade die Seite neu, um alles von Anfang an zu sehen."
+  },
+  "logDevOnly": {
+    "message": "Der Browser zeigt blockierte Adressen nur Erweiterungen im Entwicklermodus."
+  },
+  "btnClear": {
+    "message": "Leeren"
+  },
+  "logBlocked": {
+    "message": "Blockiert"
+  },
+  "logAllowed": {
+    "message": "Erlaubt"
+  },
+  "logCleaned": {
+    "message": "Bereinigt"
+  },
+  "logMine": {
+    "message": "Meine Filter und hinzugefügte Listen"
+  },
+  "logSite": {
+    "message": "Website-Einstellungen"
+  },
+  "noteEmbed": {
+    "message": "Player auf einer anderen Website"
   }
 }

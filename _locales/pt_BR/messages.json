@@ -623,5 +623,68 @@
   },
   "optNoRoom": {
     "message": "O navegador não tem espaço para as regras desta lista. Desative outra lista e tente de novo."
+  },
+  "optKeepPlaying": {
+    "message": "Manter a qualidade em segundo plano"
+  },
+  "optKeepPlayingHint": {
+    "message": "Quando você muda de aba, a Twitch baixa a qualidade ou pausa o vídeo. Com isto ela acha que a aba continua à vista."
+  },
+  "optAutoStart": {
+    "message": "Clicar em “Começar a assistir” sozinho"
+  },
+  "optAutoStartHint": {
+    "message": "Algumas lives começam atrás de um aviso de conteúdo. O BlockBull clica no botão por você."
+  },
+  "optAutoMature": {
+    "message": "Aceitar o aviso de 18+ sozinho"
+  },
+  "optAutoMatureHint": {
+    "message": "Só ative se você for maior de idade. Clica no botão das lives para adultos."
+  },
+  "historyTitle": {
+    "message": "Últimos anúncios"
+  },
+  "historyEmpty": {
+    "message": "Nada ainda. Aqui aparece o que o BlockBull fez em cada intervalo da Twitch."
+  },
+  "dropsLeft": {
+    "message": "min para o drop"
+  },
+  "dropsReady": {
+    "message": "pronto para resgatar"
+  },
+  "dropsUpdated": {
+    "message": "Atualizado às"
+  },
+  "logTitle": {
+    "message": "Registro desta aba"
+  },
+  "logEmpty": {
+    "message": "Nada bloqueado ainda. Recarregue a página para ver desde o início."
+  },
+  "logDevOnly": {
+    "message": "O navegador só mostra os endereços bloqueados para extensões carregadas no modo desenvolvedor."
+  },
+  "btnClear": {
+    "message": "Limpar"
+  },
+  "logBlocked": {
+    "message": "Bloqueado"
+  },
+  "logAllowed": {
+    "message": "Permitido"
+  },
+  "logCleaned": {
+    "message": "Limpo"
+  },
+  "logMine": {
+    "message": "Meus filtros e listas adicionadas"
+  },
+  "logSite": {
+    "message": "Ajustes do site"
+  },
+  "noteEmbed": {
+    "message": "Player em outro site"
   }
 }
