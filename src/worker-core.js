@@ -24,7 +24,8 @@
     var BACKUP_TYPES = ['popout', 'embed', 'autoplay', 'picture-by-picture', 'thunderdome'];
     var PRIMARY_WAIT_MS = 3000;          // max extra wait at stream start to get the "embed" version
     var BACKUP_TTL_MS = 4 * 60 * 1000;   // reuse a backup master playlist for a few minutes
-    var RETRY_AFTER_FAIL_MS = 3 * 1000;  // if every backup had ads, look again after this
+    var RETRY_AFTER_FAIL_MS = 3 * 1000;  // if every backup had ads, look again after this...
+    var RETRY_MAX_MS = 30 * 1000;        // ...doubled after each failed search in the same break, up to this
     var FETCH_TIMEOUT_MS = 4000;         // one slow request to Twitch never blocks the search
     var PREFER_WAIT_MS = 600;            // a clean lower-ranked type waits this long for a better one
     var WAIT_FOR_BACKUP_MS = 1500;       // then the ad segments are held back while the search goes on
@@ -180,8 +181,8 @@
     // one quality is never handed to another (it could be a different video format).
     function backupPlaylist(login, ch, variant) {
       var key = failKey(variant);
-      var failedAt = ch.failAt.get(key) || 0;
-      if (failedAt && Date.now() - failedAt < RETRY_AFTER_FAIL_MS) return Promise.resolve(null);
+      var f = ch.failAt.get(key);
+      if (f && Date.now() - f.at < Math.min(RETRY_AFTER_FAIL_MS * Math.pow(2, f.n - 1), RETRY_MAX_MS)) return Promise.resolve(null);
       var id = variant ? variant.url : '';
       var p = ch.pending.get(id);
       if (!p) {
@@ -266,7 +267,8 @@
         ch.failAt.delete(key);
         return found.text;
       }
-      ch.failAt.set(key, Date.now());
+      var prevFail = ch.failAt.get(key);
+      ch.failAt.set(key, { at: Date.now(), n: prevFail ? prevFail.n + 1 : 1 }); // wait longer each time
       return null;
     }
 
@@ -316,7 +318,8 @@
       variants.forEach(function (v) { remember(v.url, { login: login, variant: v }); });
       var prev = channels.get(login);
       channels.set(login, {
-        usherUrl: url, pending: new Map(), primary: usedPrimary,
+        usherUrl: url, primary: usedPrimary,
+        pending: prev ? prev.pending : new Map(),  // a search already running is shared, not started twice
         backups: prev ? prev.backups : new Map(),  // per player type, each kept BACKUP_TTL_MS
         inAd: prev ? prev.inAd : false,            // a master refetch mid-break is still the same break
         covered: prev ? prev.covered : false,
@@ -334,7 +337,7 @@
       var ch = channels.get(ctx.login);
       if (!ch || !H.hasAd(text)) {
         var live = dropClientAds(text, ctx.login);
-        if (ch && ch.inAd) { ch.inAd = false; ch.leaked = false; notify('ad-end', ctx.login); }
+        if (ch && ch.inAd) { ch.inAd = false; ch.leaked = false; ch.failAt.clear(); notify('ad-end', ctx.login); }
         if (ch) setCover(ch, false, ctx.login);
         return live === text ? res : rebuild(res, live); // no ad: Twitch's own response untouched
       }
