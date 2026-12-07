@@ -151,3 +151,18 @@ test('ad server addresses are recognised exactly', () => {
   assert.equal(H.isAdServerUrl('not a url'), false);
   assert.equal(H.isAdServerUrl('https://edge.ads.twitch.tv./x'), true);
 });
+
+test('current Twitch master lists (no VIDEO=, quality name in STABLE-VARIANT-ID / IVS-NAME) keep the name', () => {
+  const NEW = [
+    '#EXTM3U',
+    '#EXT-X-STREAM-INF:BANDWIDTH=8042999,RESOLUTION=1920x1080,CODECS="avc1.4D401F,mp4a.40.2",FRAME-RATE=60.000,STABLE-VARIANT-ID="1080p60",IVS-NAME="1080p60",IVS-VARIANT-SOURCE="transcode"',
+    'https://a.playlist.ttvnw.net/v1/playlist/x1080.m3u8',
+    '#EXT-X-STREAM-INF:BANDWIDTH=3322199,RESOLUTION=1280x720,CODECS="avc1.4D401F,mp4a.40.2",FRAME-RATE=60.000,IVS-NAME="720p60"',
+    'https://a.playlist.ttvnw.net/v1/playlist/x720.m3u8',
+    '#EXT-X-STREAM-INF:BANDWIDTH=160000,CODECS="mp4a.40.2",STABLE-VARIANT-ID="audio_only",IVS-NAME="audio_only"',
+    'https://a.playlist.ttvnw.net/v1/playlist/xaudio.m3u8'
+  ].join('\n');
+  const v = H.parseMaster(NEW, 'https://usher.ttvnw.net/x.m3u8');
+  assert.deepEqual(v.map((x) => [x.video, x.family]), [['1080p60', 'avc'], ['720p60', 'avc'], ['audio_only', 'audio']]);
+  assert.equal(H.pickVariant(v, { video: 'audio_only' }).url, 'https://a.playlist.ttvnw.net/v1/playlist/xaudio.m3u8');
+});

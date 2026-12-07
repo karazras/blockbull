@@ -600,6 +600,28 @@ test('the H.264 quality to switch to may have another height than the ad-free ve
   assert.match(after, /bk1080\.ts/);
 });
 
+test('current Twitch master lists without VIDEO=: 1440p HEVC ad still switches the player to 1080p60', async () => {
+  // Real shape seen on 2026-12-08: the quality name is only in STABLE-VARIANT-ID / IVS-NAME.
+  const row = (h, w, codecs, name, id) => `#EXT-X-STREAM-INF:BANDWIDTH=5000000,RESOLUTION=${w}x${h},CODECS="${codecs}",FRAME-RATE=60.000,` +
+    `STABLE-VARIANT-ID="${name}",IVS-NAME="${name}",IVS-VARIANT-SOURCE="transcode"\nhttps://weaver.hls.ttvnw.net/${id}.m3u8\n`;
+  const OWN = '#EXTM3U\n' + row(1440, 2560, 'hev1.1.6.L150.90,mp4a.40.2', '1440p60', 'o-1440') + row(1080, 1920, 'avc1.4D401F,mp4a.40.2', '1080p60', 'o-1080');
+  const BK = '#EXTM3U\n' + row(1080, 1920, 'avc1.4D401F,mp4a.40.2', '1080p60', 'bk-1080');
+  const { scope, posted } = makeScope([
+    ['https://gql.twitch.tv/gql', tokenReply],
+    ['https://usher.ttvnw.net/', (url) => ({ body: url.includes('tok-') ? BK : OWN })],
+    ['https://weaver.hls.ttvnw.net/o-', { body: ADS }],
+    ['https://weaver.hls.ttvnw.net/bk-1080', { body: CLEAN('bk1080') }]
+  ]);
+  workerMain(INIT, H, scope);
+  await (await scope.fetch(USHER)).text();
+  const out = await (await scope.fetch('https://weaver.hls.ttvnw.net/o-1440.m3u8')).text();
+  assert.equal(H.hasAd(out), false, 'the ad is held back while the player switches');
+  const ask = posted.find((p) => p.type === 'quality');
+  assert.ok(ask, 'quality request sent');
+  assert.deepEqual([ask.group, ask.height], ['1080p60', 1080]);
+  assert.match(await (await scope.fetch('https://weaver.hls.ttvnw.net/o-1080.m3u8')).text(), /bk1080\.ts/);
+});
+
 test('only HEVC in the player and none ad-free: no quality request, a note says why, the ad plays', async () => {
   const OWN = '#EXTM3U\n' +
     '#EXT-X-STREAM-INF:BANDWIDTH=9000000,RESOLUTION=2560x1440,CODECS="hev1.1.6.L150.90,mp4a.40.2",VIDEO="chunked",FRAME-RATE=60.000\n' +
