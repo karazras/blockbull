@@ -92,11 +92,16 @@ async function syncStatus() {
 // mode "download": take the account's settings first; "upload": replace them with this device's.
 async function syncEnable(mode) {
   await chrome.storage.local.set({ syncOn: true, syncHash: '', syncError: '' });
-  if (mode === 'download') {
-    var remote = await remoteSave();
-    if (remote) await applyRemote(remote);
+  try {
+    if (mode === 'download') {
+      var remote = await remoteSave();
+      if (remote) await applyRemote(remote);
+    }
+    await syncPush(mode !== 'download');
+  } catch (e) {
+    await chrome.storage.local.set({ syncOn: false }); // didn't work (e.g. the browser's sync quota): stays off
+    throw e;
   }
-  await syncPush(mode !== 'download');
   return syncStatus();
 }
 

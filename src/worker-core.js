@@ -88,7 +88,7 @@
       } catch (e) { /* channel closed */ }
     }
 
-    // Short notes (in Spanish, the user reads them) in the tab's console (F12 > Console, filter "BlockBull")
+    // Short notes (in English, shown in the popup's ad history too) in the tab's console (F12 > Console, filter "BlockBull")
     // so a missed ad can be explained. Only on changes: nothing is written while the stream plays normally.
     var lastNote = '';
     function note(msg) {

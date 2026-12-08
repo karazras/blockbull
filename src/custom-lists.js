@@ -16,6 +16,8 @@
   var HOSTS_RE = /^(?:0\.0\.0\.0|127\.0\.0\.1|::1?|::)\s+([^\s#]+)/;
   var HOST_RE = /^[a-z0-9_]([a-z0-9_-]*[a-z0-9_])?(\.[a-z0-9_]([a-z0-9_-]*[a-z0-9_])?)+$/;
   var IP_RE = /^(\d{1,3}\.){3}\d{1,3}$|^\[|:/;
+  // names that only exist on a home or office network (a backup or sync could point a download there)
+  var LOCAL_NAME_RE = /\.(local|lan|home|internal|intranet|corp|private|localdomain|arpa)$/;
 
   // "https://example.com/list.txt" -> same, cleaned; null for anything else.
   function cleanListUrl(s) {
@@ -26,7 +28,7 @@
     try { u = new URL(s); } catch (e) { return null; }
     var h = u.hostname.toLowerCase();
     if (u.protocol !== 'https:' || u.username || u.password || !h || IP_RE.test(h) || h === 'localhost' ||
-        /\.localhost$/.test(h) || h.indexOf('.') === -1) return null;
+        /\.localhost$/.test(h) || h.indexOf('.') === -1 || LOCAL_NAME_RE.test(h.replace(/\.$/, ''))) return null;
     u.hash = '';
     return u.href;
   }

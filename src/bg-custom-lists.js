@@ -66,7 +66,7 @@ async function downloadList(url) {
 
 function compileList(text) {
   var filters = BBCustomLists.toFilterText(text);
-  var out = BBFilters.compileNetwork(filters);
+  var out = BBFilters.compileNetwork(filters, { strict: true });
   var net = out.rules.map(function (r) {
     return { priority: r.priority, action: r.action, condition: r.condition };
   });

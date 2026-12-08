@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { compileNetwork, compileCosmetic, mergeCosmetic } = require('../src/filter-compiler.js');
+const { compileNetwork, compileCosmetic, mergeCosmetic, analyzeFilters, PRIORITY } = require('../src/filter-compiler.js');
 
 function rulesOf(text) { return compileNetwork(text).rules; }
 
@@ -404,7 +404,36 @@ test('procedural: regexes that can freeze the page are refused', () => {
   assert.deepEqual(compileCosmetic('a.com##div:has-text(/(a|aa)+b/)').procedural, {});
   assert.deepEqual(compileCosmetic('a.com##div:matches-css(color: /.*.*.*x/)').procedural, {});
   assert.deepEqual(compileCosmetic('a.com##div:has-text(/^(Ad|Sponsored)$/)').procedural, { 'a.com': ['div:has-text(/^(Ad|Sponsored)$/)'] });
-  assert.deepEqual(compileCosmetic('a.com##div:has-text(/Ad.*by.+x/)').procedural, { 'a.com': ['div:has-text(/Ad.*by.+x/)'] });
+  // two open-ended repeats grow with the cube of the text (.*.*x took hours on 10,000 characters),
+  // unless the regex is anchored with ^, which keeps it to one starting point
+  assert.deepEqual(compileCosmetic('a.com##div:has-text(/Ad.*by.+x/)').procedural, {});
+  assert.deepEqual(compileCosmetic('a.com##div:has-text(/\\s*\\s*\\s*\\s*\\s*\\s*x/)').procedural, {});
+  assert.deepEqual(compileCosmetic('a.com##div:has-text(/.*.*x/)').procedural, {});
+  assert.deepEqual(compileCosmetic('a.com##div:has-text(/(\\w\\w?)+$/)').procedural, {}); // a ? inside counts too
+  assert.deepEqual(compileCosmetic('a.com##div:has-text(/((a)+)+/)').procedural, {});
+  assert.deepEqual(compileCosmetic('a.com##div:has-text(/^\\s*Sponsored\\s*$/)').procedural, { 'a.com': ['div:has-text(/^\\s*Sponsored\\s*$/)'] });
+  assert.deepEqual(compileCosmetic('a.com##div:has-text(/\\d+ views/)').procedural, { 'a.com': ['div:has-text(/\\d+ views/)'] });
+  assert.deepEqual(compileCosmetic('a.com##div:has-text(/(?:ab)+c/)').procedural, { 'a.com': ['div:has-text(/(?:ab)+c/)'] });
+});
+
+test('lists added by address and My filters: exceptions must name a site and cannot use $important', () => {
+  const strict = (line) => compileNetwork(line, { strict: true }).rules;
+  // every address, or a whole ending: refused (the bundled lists, not strict, still get them)
+  assert.deepEqual(strict('@@|http$document'), []);
+  assert.deepEqual(strict('@@^$document'), []);
+  assert.deepEqual(strict('@@||co.uk^$document'), []);
+  assert.deepEqual(strict('@@||com^'), []);
+  assert.deepEqual(strict('@@/ads.js'), []);
+  assert.deepEqual(strict('@@/ads.js$domain=co.uk'), []);
+  assert.equal(compileNetwork('@@|http$document').rules.length, 1);
+  // a site is fine; $important only reaches the normal exception strength
+  assert.deepEqual(strict('@@||shop.com^$document')[0].condition.requestDomains, ['shop.com']);
+  assert.equal(strict('@@||ads.shop.com^$important')[0].priority, PRIORITY.allow);
+  assert.equal(strict('@@||shop.com/x.js')[0].condition.urlFilter, '||shop.com/x.js');
+  assert.deepEqual(strict('@@/ads.js$domain=shop.com|co.uk')[0].condition.initiatorDomains, ['shop.com']);
+  // blocking filters are untouched
+  assert.equal(strict('||ads.com^$important')[0].priority, PRIORITY.important);
+  assert.equal(analyzeFilters('@@|http$document', { strict: true }).bad.length, 1);
 });
 
 test('a huge list of different filters compiles quickly (no slow duplicate check)', () => {
