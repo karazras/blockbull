@@ -77,7 +77,7 @@ test('ad playlist is swapped for an ad-free backup of the same quality', async (
   assert.equal(gql.opts.credentials, 'omit');
   assert.equal(gql.opts.headers.Authorization, undefined);
   assert.deepEqual(posted.map((p) => p.type), ['ad-start']);
-  assert.ok(notes.some((n) => /anuncio cambiado por la versión/.test(n)), 'the swap is noted for the ad history');
+  assert.ok(notes.some((n) => /ad replaced with the \w+ version/.test(n)), 'the swap is noted for the ad history');
 });
 
 test('if every backup has ads, Twitch\'s playlist plays and the page is told to cover the player', async () => {
@@ -635,10 +635,10 @@ test('only HEVC in the player and none ad-free: no quality request, a note says 
   scope.console = { info: (m) => notes.push(m) };
   workerMain(INIT, H, scope);
   await (await scope.fetch(USHER)).text();
-  assert.ok(notes.some((n) => /calidades: 1440p60 hevc/.test(n)), notes.join('\n'));
+  assert.ok(notes.some((n) => /qualities: 1440p60 hevc/.test(n)), notes.join('\n'));
   await (await scope.fetch('https://weaver.hls.ttvnw.net/o-1440.m3u8')).text();
   assert.equal(posted.some((p) => p.type === 'quality'), false);
-  assert.ok(notes.some((n) => /tampoco se puede cambiar de calidad/.test(n)), notes.join('\n'));
+  assert.ok(notes.some((n) => /cannot switch quality either/.test(n)), notes.join('\n'));
 });
 
 // In another site's frame the BroadcastChannel never reaches the page: the page hands the worker a port.

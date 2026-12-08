@@ -124,11 +124,11 @@
   function lowerQuality(d) {
     if (typeof d.group !== 'string' || !d.group) return;
     var player = findPlayer();
-    if (!player) { say('no se pudo cambiar la calidad: reproductor no encontrado'); return; }
+    if (!player) { say('could not change quality: player not found'); return; }
     var list = qualityList(player);
     var target = list.filter(function (q) { return q && q.group === d.group; })[0] ||
       list.filter(function (q) { return q && q.height === d.height && /^avc1/.test(q.codecs || ''); })[0];
-    if (!target) { say('no se pudo cambiar la calidad: ' + d.group + ' no está en la lista'); return; }
+    if (!target) { say('could not change quality: ' + d.group + ' is not in the list'); return; }
     var now = null;
     try { now = player.getQuality(); } catch (e) { /* unknown */ }
     if (now && now.group === target.group) return;
@@ -137,8 +137,8 @@
       try { auto = typeof player.isAutoQualityMode === 'function' && player.isAutoQualityMode(); } catch (e) { /* manual */ }
       saved = { auto: auto, group: now && now.group };
     }
-    try { player.setQuality(target); } catch (e) { say('no se pudo cambiar la calidad'); return; }
-    say('calidad bajada a ' + (target.name || target.group) + ' mientras dura el anuncio');
+    try { player.setQuality(target); } catch (e) { say('could not change quality'); return; }
+    say('quality lowered to ' + (target.name || target.group) + ' during the ad');
     clearTimeout(restoreTimer);
     restoreTimer = setTimeout(restoreQuality, RESTORE_MAX_MS);
   }
@@ -151,9 +151,9 @@
     var player = findPlayer();
     if (!player) return;
     try {
-      if (s.auto && typeof player.setAutoQualityMode === 'function') { player.setAutoQualityMode(true); say('calidad devuelta a automática'); return; }
+      if (s.auto && typeof player.setAutoQualityMode === 'function') { player.setAutoQualityMode(true); say('quality back to auto'); return; }
       var back = qualityList(player).filter(function (q) { return q && q.group === s.group; })[0];
-      if (back) { player.setQuality(back); say('calidad devuelta a ' + (back.name || back.group)); }
+      if (back) { player.setQuality(back); say('quality back to ' + (back.name || back.group)); }
     } catch (e) { /* leave it */ }
   }
 
