@@ -1,26 +1,26 @@
-# Chrome Web Store — textos para copiar y pegar
+# Chrome Web Store — texts to copy and paste
 
-Todo lo que pide el panel de desarrollador (https://chrome.google.com/webstore/devconsole), pestaña por pestaña.
-Copia el texto de cada bloque tal cual.
+Everything the developer dashboard (https://chrome.google.com/webstore/devconsole) asks for, tab by tab.
+Copy the text of each block as it is.
 
 ---
 
-## 1. Paquete
+## 1. Package
 
-Sube `dist/blockbull-<versión>.zip` (lo crea `.\scripts\package.ps1`).
+Upload `dist/blockbull-<version>.zip` (built by `.\scripts\package.ps1`).
 
-## 2. Ficha de la tienda (Store listing)
+## 2. Store listing
 
-**Idioma por defecto:** English. Añade también **Español** con "Add localized listing" (o "Añadir idioma"). La extensión ya está en inglés, español, francés, alemán, italiano y portugués de Brasil: la tienda muestra en esos idiomas su nombre y su descripción corta (`extDesc`); la descripción larga de abajo solo está en inglés y español.
+**Default language:** English. Also add **Spanish** with "Add localized listing". The extension is already in English, Spanish, French, German, Italian and Brazilian Portuguese: the store shows its name and short description (`extDesc`) in those languages; the long description below is only in English and Spanish.
 
-### Nombre
-`BlockBull` (sale solo del manifest)
+### Name
+`BlockBull` (taken from the manifest)
 
-### Resumen (lo toma del manifest, máx. 132 caracteres)
+### Summary (taken from the manifest, max. 132 characters)
 - EN: Blocks ads, trackers, cookie notices and annoyances on every website. Hide anything with one click. No tracking.
 - ES: Bloquea anuncios, rastreadores, avisos de cookies y molestias en todas las webs. Oculta lo que quieras con un clic.
 
-### Descripción — English
+### Description — English
 ```
 BlockBull is a fast, private ad blocker for every website.
 
@@ -56,7 +56,7 @@ Filter lists by their authors: EasyList, EasyList Spanish and EasyPrivacy by The
 BlockBull is an independent project. It is not affiliated with, endorsed by or sponsored by Twitch or by the filter list authors. Twitch is a trademark of Twitch Interactive, Inc.
 ```
 
-### Descripción — Español
+### Description — Spanish
 ```
 BlockBull es un bloqueador de anuncios rápido y privado para todas las webs.
 
@@ -92,25 +92,25 @@ Listas de filtros de sus autores: EasyList, EasyList Spanish y EasyPrivacy de Th
 BlockBull es un proyecto independiente. No tiene relación con Twitch ni con los autores de las listas, ni está respaldado ni patrocinado por ellos. Twitch es una marca de Twitch Interactive, Inc.
 ```
 
-### Categoría
-Productivity → Tools (Herramientas). Es un bloqueador para todas las webs.
+### Category
+Productivity → Tools. It is a blocker for every website.
 
-### Imágenes (carpeta `store-images/`)
-- Icono de la tienda 128×128: `icons/icon128.png`
-- Capturas 1280×800: `screenshot-en-1280x800.png` (ficha en inglés) y `screenshot-es-1280x800.png` (ficha en español)
-- Imagen promocional pequeña 440×280: `promo-440x280.png`
+### Images (`store-images/` folder)
+- Store icon 128×128: `icons/icon128.png`
+- Screenshots 1280×800: `screenshot-en-1280x800.png` (English listing) and `screenshot-es-1280x800.png` (Spanish listing)
+- Small promo tile 440×280: `promo-440x280.png`
 
-### Web oficial / soporte
-Opcional. Si no tienes, déjalo vacío.
+### Official website / support
+Optional: https://github.com/karazras/blockbull
 
-## 3. Prácticas de privacidad (Privacy practices)
+## 3. Privacy practices
 
-### Propósito único (Single purpose)
+### Single purpose
 ```
 Ad blocking: block ads, trackers and other unwanted page elements on websites, using bundled filter lists, the user's own filters and an element picker. On sites that serve ads inside the video stream, such as Twitch, a dedicated filter removes those ads. The few Twitch-only extras serve the same uninterrupted, ad-free viewing (keep the stream playing in a background tab, press "Start watching" on content-classification notices, show what happened in each ad break) and, only if the user switches it on (off by default), claim the Twitch drops the user has earned while watching.
 ```
 
-### Justificación de permisos
+### Permission justifications
 **storage**
 ```
 Saves the user's settings (web blocking on/off, which bundled filter lists are on, the user's own filters including elements hidden with the picker, sites where blocking is switched off, per-site switches and advanced-mode rules, filter lists the user added by address with their compiled rules, the Twitch switches, drop claiming on/off, check interval), two local counters (Twitch ads skipped, drops claimed), the last Twitch ad-break notes and the drops progress shown in the panel, all on the device (chrome.storage.local). chrome.storage.session (memory only) holds short-lived state: the id of the background drops tab and the element picker's pending selection. Only if the user switches on "Sync my settings" are the settings (not the counters) also written to chrome.storage.sync, the browser's own sync, with a random per-computer code so a computer does not re-apply its own changes; nothing is sent to the developer or anyone else.
@@ -144,30 +144,30 @@ Only if the user switches drop claiming on (off by default): runs the periodic d
 Ad blocking works on every site the user visits, so the extension needs access to all of them: a small content script reads the class/id names of page elements to hide matching ad containers with CSS. It reads nothing else and sends nothing out. On www.twitch.tv and in Twitch players embedded in other sites (player.twitch.tv) the same access lets content scripts wrap the Twitch video player's worker to replace ad playlists with the ad-free stream, keep the page reporting itself as visible so the stream does not drop quality in a background tab, and press the "Start watching" button on content-classification notices. Only if the user switched drop claiming on, it presses the "Claim" buttons on the user's drops inventory page and reads that page's own inventory response to show each campaign's progress in the panel (kept on the device).
 ```
 
-### ¿Usas código remoto? (Remote code)
-Marca **No, no uso código remoto**. Justificación si la pide:
+### Remote code
+Choose **No, I am not using remote code**. Justification, if asked:
 ```
 All JavaScript is included in the package. No code is downloaded or evaluated (no eval, no new Function, no remote scripts). The only download is a filter list whose https:// address the user pastes in Settings ("Lists from other sources"), fetched only when the user adds or updates it: it is data, compiled into declarativeNetRequest rules and CSS selectors; page-script lines ("##+js(...)") in it are ignored. The page scripts for ad-blocker walls (rules/scriptlets-*.js) are generated at build time from the uBlock filter lists and packaged; the user's own filters can never add page scripts. To filter ads, the extension prepends its own packaged functions to the Twitch player's existing Web Worker code on the page; it does not fetch any code from the developer or third parties.
 ```
 
-### Uso de datos (Data usage)
-- No marques **ninguna** casilla de datos recogidos (no recoge ningún dato).
-- Marca las tres certificaciones:
-  - No vendo ni transfiero datos a terceros fuera de los casos permitidos.
-  - No uso ni transfiero datos para fines no relacionados con el propósito único.
-  - No uso ni transfiero datos para determinar solvencia o conceder préstamos.
+### Data usage
+- Tick **none** of the collected data boxes (it collects no data).
+- Tick the three certifications:
+  - I do not sell or transfer user data to third parties, outside of the approved use cases.
+  - I do not use or transfer user data for purposes that are unrelated to my item's single purpose.
+  - I do not use or transfer user data to determine creditworthiness or for lending purposes.
 
-### URL de la política de privacidad
+### Privacy policy URL
 https://karazras.github.io/blockbull/privacy-policy.html
 
-El contacto remite al correo de desarrollador que muestra la propia tienda.
+For contact, the policy points to the developer email the store itself shows.
 
-## 4. Distribución
-- Visibilidad: **Pública** (o "No listada" si solo quieres compartirla con un enlace).
-- Regiones: todas.
-- Declaración de comerciante (trader): proyecto personal y gratuito → **No soy comerciante**.
+## 4. Distribution
+- Visibility: **Public** (or "Unlisted" to share it only by link).
+- Regions: all.
+- Trader declaration: free personal project, so **non-trader**.
 
-## 5. Notas para el revisor (campo "Notes for reviewers", si aparece)
+## 5. Notes for reviewers (if the field is shown)
 ```
 To test web blocking: open any news site; ad requests are blocked by the bundled rulesets (rules/*.json, built from public filter lists by scripts/build-rules.js) and the badge shows the count. The popup can switch blocking off for the current site and start the element picker ("Hide an element"). The settings page (Options) switches each filter list on or off, edits "My filters", the list of switched-off sites and per-site settings, and exports/imports a backup file. "Lists from other sources" in Settings adds a filter list by https:// address (try https://easylist-downloads.adblockplus.org/easylistspanish.txt). "Advanced mode" in Settings turns the popup's site panel into a block/allow table. "Sync my settings" (off by default) uses chrome.storage.sync. Keyboard shortcuts: Alt+Shift+H, Alt+Shift+K, Alt+Shift+O. Right-click on a page offers "Hide this element…" and "Remove this element". The popup's "Settings for this site" panel has per-site switches. Page scripts for anti-adblock walls are in rules/scriptlets-*.js (library: src/scriptlets-lib.js). To test the Twitch filter: open any live channel on https://www.twitch.tv. Ad removal happens inside the Twitch player's worker (src/worker-core.js, src/hls-utils.js). Drop claiming is off by default (switch it on in the popup or in Settings > Twitch); when on, it opens https://www.twitch.tv/drops/inventory?tsb=auto in a muted background tab while a channel tab is open, presses visible "Claim" buttons (src/drops.js) and closes the tab. The code is not minified or obfuscated. Unit tests are in the source repository (node --test).
 ```
