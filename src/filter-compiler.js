@@ -401,11 +401,16 @@
 
   // A repeated group that itself repeats, like (a+)+ or (\w*)*, can freeze the page on long text.
   const NESTED_REPEAT_RE = /\((?:[^()\\]|\\.)*[+*}](?:[^()\\]|\\.)*\)[+*{]/;
+  // So can a repeated group with alternatives that overlap, like (a|a)+ or (a|aa)+b ...
+  const REPEATED_ALT_RE = /\((?:[^()\\]|\\.)*\|(?:[^()\\]|\\.)*\)[+*{]/;
+  // ... and many open-ended wildcards in a row (.*.*.*x is slow on long text). None of the bundled lists need either.
+  const MAX_WILDCARDS = 2;
   function validRegexOrText(s) {
     if (!s || s.length > 500) return false;
     const m = /^\/(.+)\/([imsu]*)$/.exec(s);
     if (!m) return true;
-    if (m[1].length > 200 || NESTED_REPEAT_RE.test(m[1])) return false;
+    if (m[1].length > 200 || NESTED_REPEAT_RE.test(m[1]) || REPEATED_ALT_RE.test(m[1])) return false;
+    if ((m[1].match(/\.[*+]/g) || []).length > MAX_WILDCARDS) return false;
     try { new RegExp(m[1], m[2]); return true; } catch (e) { return false; }
   }
 
@@ -507,11 +512,22 @@
     return { keyed: {}, complex: [], specific: {}, except: {}, procedural: {}, genericHide: [], elemHide: [], unhide: [] };
   }
 
+  // Adds val to the list once. A Set kept beside each list makes this fast: searching the list itself
+  // took minutes (and froze the service worker) on a huge list with hundreds of thousands of filters.
+  const seenIn = new WeakMap();
+  function addOnce(a, val) {
+    let seen = seenIn.get(a);
+    if (!seen) { seen = new Set(a); seenIn.set(a, seen); }
+    if (seen.has(val)) return;
+    seen.add(val);
+    a.push(val);
+  }
+
   function push(map, key, val) {
     if (key === '__proto__') return;
     // own keys only: a site named "constructor" must not reach Object.prototype
     const a = Object.prototype.hasOwnProperty.call(map, key) ? map[key] : (map[key] = []);
-    if (a.indexOf(val) === -1) a.push(val);
+    addOnce(a, val);
   }
 
   // Generic rules run on every site: never let one hide the whole page.
@@ -521,7 +537,7 @@
     if (PAGE_SELECTORS.has(sel.toLowerCase())) return;
     const key = topComma ? null : selectorKey(sel);
     if (key) push(db.keyed, key, sel);
-    else if (db.complex.indexOf(sel) === -1) db.complex.push(sel);
+    else addOnce(db.complex, sel);
   }
 
   function applyUnhide(db) {
@@ -573,7 +589,7 @@
       if (bad) continue;
 
       if (exception) {
-        if (!inc.length) { if (db.unhide.indexOf(sel) === -1) db.unhide.push(sel); }
+        if (!inc.length) addOnce(db.unhide, sel);
         else inc.forEach((d) => push(db.except, d, sel));
         continue;
       }
@@ -592,13 +608,13 @@
     const ghide = new Set(), ehide = new Set();
     for (const db of dbs) {
       for (const [k, v] of Object.entries(db.keyed)) v.forEach((s) => push(out.keyed, k, s));
-      db.complex.forEach((s) => { if (out.complex.indexOf(s) === -1) out.complex.push(s); });
+      db.complex.forEach((s) => addOnce(out.complex, s));
       for (const [k, v] of Object.entries(db.specific)) v.forEach((s) => push(out.specific, k, s));
       for (const [k, v] of Object.entries(db.except)) v.forEach((s) => push(out.except, k, s));
       for (const [k, v] of Object.entries(db.procedural || {})) v.forEach((s) => push(out.procedural, k, s));
       db.genericHide.forEach((d) => ghide.add(d));
       db.elemHide.forEach((d) => ehide.add(d));
-      db.unhide.forEach((s) => { if (out.unhide.indexOf(s) === -1) out.unhide.push(s); });
+      db.unhide.forEach((s) => addOnce(out.unhide, s));
     }
     out.genericHide = [...ghide].sort();
     out.elemHide = [...ehide].sort();
