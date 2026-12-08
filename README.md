@@ -123,6 +123,10 @@ To regenerate the icon and the store images from `assets/`:
 - The element picker only works on the main page, not inside frames (iframes), and not on Twitch.
 - Twitch's terms don't allow blocking ads or automating actions. Use it at your own risk.
 
+## Support
+
+BlockBull is free, with no ads and no tracking. If it is useful to you, you can donate with PayPal: https://paypal.me/karazras. The panel (heart icon) and Settings → About have the same link; it only opens when you click it, and BlockBull sends nothing to PayPal.
+
 ## License
 
 GPL-3.0 (see `LICENSE`). The filter lists belong to their authors; licenses and credits in `rules/LISTS.md`:
