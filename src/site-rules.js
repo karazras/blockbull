@@ -57,7 +57,8 @@
 
   function cleanLists(e, out) {
     out.block = cleanDomains(e.block);
-    out.allow = cleanDomains(e.allow).filter(function (d) { return out.block.indexOf(d) === -1; });
+    // allowing a whole ending ("co.uk") would let every site under it through: a backup or sync can't do that
+    out.allow = cleanDomains(e.allow).filter(function (d) { return out.block.indexOf(d) === -1 && !isSuffix(d); });
     return out;
   }
 

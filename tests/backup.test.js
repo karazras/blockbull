@@ -73,6 +73,13 @@ test('a backup carries the advanced Everywhere rules', () => {
   assert.deepEqual(old.globalRules, { types: {}, block: [], allow: [] });
 });
 
+test('a backup or synced data cannot allow a whole ending such as "co.uk" everywhere', () => {
+  const back = B.parseBackup(JSON.stringify({ app: 'BlockBull', format: 1,
+    globalRules: { allow: ['co.uk', 'com', 'cdn.shop.co.uk'] }, siteRules: { 'a.example': { allow: ['com.br', 'img.example'] } } }));
+  assert.deepEqual(back.globalRules.allow, ['cdn.shop.co.uk']);
+  assert.deepEqual(back.siteRules['a.example'].allow, ['img.example']);
+});
+
 test('a backup keeps only the addresses of lists added by web address', () => {
   const file = B.makeBackup({ customLists: [{ url: 'https://a.example/l.txt', title: 'A', rules: 9 }, { url: 'http://bad.example/x' }] }, '1.6.0');
   assert.deepEqual(file.customLists, ['https://a.example/l.txt']);

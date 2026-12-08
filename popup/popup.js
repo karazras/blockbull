@@ -441,7 +441,11 @@
     if (changes.settings) settings = TSBSettings.clean(changes.settings.newValue);
     if (changes.twitchNotes) notes = changes.twitchNotes.newValue || [];
     if (changes.dropsProgress) dropsProgress = changes.dropsProgress.newValue || null;
+    // changed in Settings or by sync while this panel is open: keep them, so the next click here doesn't undo it
+    if (changes.siteRules) siteRules = TSBSiteRules.cleanSiteRules(changes.siteRules.newValue);
+    if (changes.globalRules) globalRules = TSBSiteRules.cleanGlobal(changes.globalRules.newValue);
     if (changes.stats || changes.settings || changes.twitchNotes || changes.dropsProgress) render();
+    else if (changes.siteRules || changes.globalRules) renderSitePanel(heroState());
   });
 
   $('logClear').addEventListener('click', function () {
@@ -450,21 +454,19 @@
 
   // ---------- actions ----------
 
-  // "Protected on this site": stored as a list of switched-off hosts; the worker turns it into one rule.
+  // "Protected on this site": the worker stores the switched-off host, puts its rule in place and
+  // only then reloads the tab, so the page never loads again with the old setting.
   $('power').addEventListener('click', function () {
     if (heroState() !== 'on' && heroState() !== 'off') return;
     var turnOff = !site.off;
-    chrome.storage.local.get('sitesOff').then(function (r) {
-      var list = TSBWeb.cleanSites(r.sitesOff).filter(function (e) { return !covers(e, site.host); });
-      if (turnOff) list.unshift(site.host); // newest first, so a full list never drops it
-      return chrome.storage.local.set({ sitesOff: TSBWeb.cleanSites(list) });
-    }).then(function () {
+    $('power').disabled = true;
+    chrome.runtime.sendMessage({ type: 'site-off', tabId: site.tabId, off: turnOff }).then(function (r) {
+      if (!r || !r.ok) throw new Error('not switched');
       site.off = turnOff;
       render();
       $('status').textContent = turnOff ? t('msgSiteOff') : t('msgSiteOn');
-      // give the worker a moment to update its rule, then reload so the change applies
-      setTimeout(function () { chrome.tabs.reload(site.tabId).catch(function () { /* tab closed */ }); }, 300);
-    }).catch(function () { $('status').textContent = MESSAGES.error; });
+    }).catch(function () { $('status').textContent = MESSAGES.error; })
+      .then(function () { $('power').disabled = false; });
   });
 
   $('openSettings').addEventListener('click', function () {

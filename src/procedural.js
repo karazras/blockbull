@@ -11,11 +11,15 @@
   var MAX_FILTERS = 300;
   var MAX_ELEMENTS = 5000;   // per selection step, so a broad filter can't freeze the page
   var REGEX_RE = /^\/(.+)\/([imsu]*)$/;
+  var MAX_REGEX_TEXT = 5000; // a regex only reads this much text, so even the slowest one allowed stays fast
 
   function matcher(s) {
     var m = REGEX_RE.exec(s);
     if (m) {
-      try { var re = new RegExp(m[1], m[2]); return function (t) { return re.test(t); }; } catch (e) { return null; }
+      try {
+        var re = new RegExp(m[1], m[2]);
+        return function (t) { return re.test(t.length > MAX_REGEX_TEXT ? t.slice(0, MAX_REGEX_TEXT) : t); };
+      } catch (e) { return null; }
     }
     return function (t) { return t.indexOf(s) !== -1; };
   }

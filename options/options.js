@@ -91,7 +91,7 @@
 
   function analyze() {
     var text = $('userFilters').value;
-    var r = BBFilters.analyzeFilters(text);
+    var r = BBFilters.analyzeFilters(text, { strict: true });
     var info = nf.format(r.network) + ' ' + t('optFiltersNetwork') + ' · ' + nf.format(r.cosmetic) + ' ' + t('optFiltersCosmetic');
     if (r.bad.length) info += ' · ' + nf.format(r.bad.length) + ' ' + t('optFiltersBad');
     if (r.network > MAX_NETWORK) info += ' · ' + t('optFiltersTooMany');
@@ -400,7 +400,11 @@
 
   function syncTurnOn(mode) {
     $('syncAsk').hidden = true;
-    syncMsg('sync-enable', mode).then(function (st) { renderSync(st); toast(t(st ? 'optSyncOn' : 'optImportBad')); });
+    syncMsg('sync-enable', mode).then(function (st) {
+      if (!st) { $('syncOn').checked = false; toast(t('msgError')); return; } // sync stays off
+      renderSync(st);
+      toast(t('optSyncOn'));
+    });
   }
 
   $('syncOn').addEventListener('change', function () {

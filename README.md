@@ -117,6 +117,7 @@ To regenerate the icon and the store images from `assets/`:
 - Some uBlock Origin features are missing: lists don't update on their own (only with each version), the request log only works when the extension is loaded by hand (developer mode) and a few rare list scripts aren't there (they are skipped). On YouTube and sites with anti-adblock, not everything may be removed.
 - With every list switched on there are about 34,000 rules; the browser guarantees 30,000 to each extension. If they don't fit, the settings page says so and doesn't switch the list on.
 - My filters takes up to 5,000 blocking rules (what the browser guarantees to each extension).
+- Exceptions (`@@`) in My filters and in lists from other sources must name a site (not every address, and not a whole ending like `co.uk`), and `$important` doesn't make them stronger than your own per-site settings. Regexes in hiding filters that could freeze a page on long text are refused.
 - Lists from other sources can't use page scripts (`##+js()`): extensions can't run downloaded code. Together they fit 15,000 browser rules; if one doesn't fit whole, the settings page says so.
 - Sync uses the browser's sync. In Brave it depends on Brave Sync: if it doesn't sync extension data, the settings stay on that computer. About 65 KB fit.
 - The element picker only works on the main page, not inside frames (iframes), and not on Twitch.

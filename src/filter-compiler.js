@@ -66,6 +66,13 @@
     return a && /^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(a) ? a : null;
   }
 
+  // A whole ending, not a site: "com", or "co.uk" / "com.br" (same test as site-rules.js isSuffix).
+  const SLD = { co: 1, com: 1, net: 1, org: 1, gov: 1, gob: 1, edu: 1, ac: 1, or: 1, ne: 1, go: 1, mil: 1 };
+  function wholeEnding(d) {
+    const l = String(d || '').split('.');
+    return l.length < 2 || (l.length === 2 && SLD[l[0]] === 1 && l[1].length === 2);
+  }
+
   // "a.com|~b.com" -> {inc, exc}; null when any entry can't be expressed (e.g. "site.*").
   function parseDomainList(value, sep) {
     const inc = [], exc = [];
@@ -258,7 +265,27 @@
     return { sites, dropped };
   }
 
-  function compileNetwork(text) {
+  // Lists added by address and "My filters" (which a backup or sync can fill) are not trusted like the
+  // bundled lists: an exception from them must name a site (not "co.uk", not every address like
+  // "@@|http$document") and can't use $important to beat the user's own per-site blocks.
+  function limitException(rule) {
+    const type = rule.action.type;
+    if (type !== 'allow' && type !== 'allowAllRequests') return rule;
+    const c = rule.condition;
+    for (const k of ['requestDomains', 'initiatorDomains']) {
+      if (!c[k]) continue;
+      c[k] = c[k].filter((d) => !wholeEnding(d));
+      if (!c[k].length) return null;
+    }
+    const host = /^\|\|([a-z0-9.-]+)(?:[/^:?]|$)/i.exec(c.urlFilter || '');
+    if (!c.requestDomains && !c.initiatorDomains && !(host && toDomain(host[1]) && !wholeEnding(toDomain(host[1])))) return null;
+    if (rule.priority > PRIORITY.allowAll) rule.priority = type === 'allow' ? PRIORITY.allow : PRIORITY.allowAll;
+    return rule;
+  }
+
+  // opts.strict: the filters come from a list added by address or from "My filters" (see limitException).
+  function compileNetwork(text, opts) {
+    const strict = !!(opts && opts.strict);
     const lines = String(text || '').split(/\r?\n/).map((l) => l.trim());
     const bad = new Set();
     for (const l of lines) if (/[$,]badfilter(,|$)/.test(l)) bad.add(normalizeKey(l));
@@ -272,7 +299,8 @@
       stats.total++;
       if (/[$,]badfilter(,|$)/.test(line) || bad.has(normalizeKey(line))) { stats.skipped++; continue; }
       if (line.startsWith('@@') && REMOVEPARAM_RE.test(line)) { stats.converted++; continue; } // read by removeparamExceptions
-      const rule = convertNetwork(line);
+      let rule = convertNetwork(line);
+      if (rule && strict) rule = limitException(rule);
       if (!rule) { stats.skipped++; continue; }
       if (rule.stub) {
         // "$redirect": the block stays, and a slightly stronger rule serves the stub instead.
@@ -399,18 +427,35 @@
     return -1;
   }
 
-  // A repeated group that itself repeats, like (a+)+ or (\w*)*, can freeze the page on long text.
-  const NESTED_REPEAT_RE = /\((?:[^()\\]|\\.)*[+*}](?:[^()\\]|\\.)*\)[+*{]/;
-  // So can a repeated group with alternatives that overlap, like (a|a)+ or (a|aa)+b ...
-  const REPEATED_ALT_RE = /\((?:[^()\\]|\\.)*\|(?:[^()\\]|\\.)*\)[+*{]/;
-  // ... and many open-ended wildcards in a row (.*.*.*x is slow on long text). None of the bundled lists need either.
-  const MAX_WILDCARDS = 2;
+  // Regexes from lists run on page text, so one that takes ages on long text freezes the tab.
+  // Refused: a repeated group that holds a repeat or alternatives, like (a+)+, (\w\w?)+ or (a|aa)+
+  // (time doubles with every character), and more than one open-ended repeat (* + {n,}) unless the
+  // regex is anchored with ^ (.*.*x or \s*\s*x grow with the cube of the text length). With at most
+  // that, and the text cut to 5000 characters in procedural.js, the worst case stays in milliseconds.
+  const SAFE_REPEATS = 1, SAFE_REPEATS_ANCHORED = 2;
+  function slowRegex(src) {
+    let s = src
+      .replace(/\\./g, 'x')                                       // an escape is one character
+      .replace(/\[[^\]]*\]/g, 'x')                                // so is a character class
+      .replace(/\((?:\?(?:[:=!]|<[=!]|<[A-Za-z]\w*>))/g, '(');    // (?: (?= (?! (?<= (?<! (?<name>
+    const anchored = s.charAt(0) === '^' && !/^[^()]*\|/.test(s);
+    for (let i = 0; i < 100; i++) { // innermost group first, folded into one character
+      const m = /\(([^()]*)\)(\*|\+|\?|\{\d*,?\d*\})?/.exec(s);
+      if (!m) break;
+      const inner = m[1], q = m[2] || '';
+      const repeats = /^(\*|\+|\{\d+,\d*\})$/.test(q);
+      if (repeats && (/[*+?}\x01]/.test(inner) || inner.indexOf('|') !== -1)) return true;
+      const folded = /[*+}\x01]/.test(inner) || /^(\*|\+|\{\d+,\})$/.test(q) ? '\x01' : 'x';
+      s = s.slice(0, m.index) + folded + s.slice(m.index + m[0].length);
+    }
+    const open = (s.match(/[*+\x01]|\{\d+,\}/g) || []).length; // open-ended repeats (a folded group counts once)
+    return open > (anchored ? SAFE_REPEATS_ANCHORED : SAFE_REPEATS);
+  }
   function validRegexOrText(s) {
     if (!s || s.length > 500) return false;
     const m = /^\/(.+)\/([imsu]*)$/.exec(s);
     if (!m) return true;
-    if (m[1].length > 200 || NESTED_REPEAT_RE.test(m[1]) || REPEATED_ALT_RE.test(m[1])) return false;
-    if ((m[1].match(/\.[*+]/g) || []).length > MAX_WILDCARDS) return false;
+    if (m[1].length > 200 || slowRegex(m[1])) return false;
     try { new RegExp(m[1], m[2]); return true; } catch (e) { return false; }
   }
 
@@ -757,12 +802,12 @@
   }
 
   // For the "My filters" box: how many lines block requests, how many hide things, and which are not understood.
-  function analyzeFilters(text) {
+  function analyzeFilters(text, opts) {
     const out = { network: 0, cosmetic: 0, bad: [] };
     for (const raw of String(text || '').split(/\r?\n/)) {
       const line = raw.trim();
       if (!line || line.charAt(0) === '!' || line.charAt(0) === '[') continue;
-      if (!isCosmeticLine(line) && compileNetwork(line).rules.length) out.network++;
+      if (!isCosmeticLine(line) && compileNetwork(line, opts).rules.length) out.network++;
       else if (cosmeticSize(compileCosmetic(line))) out.cosmetic++;
       else out.bad.push(line);
     }

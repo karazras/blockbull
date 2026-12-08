@@ -73,6 +73,9 @@ function serial(fn) {
   queue = run.catch(function () { /* keep the queue alive */ });
   return run;
 }
+// For events nobody waits on: a step that fails stays quiet instead of an "Uncaught (in promise)"
+// on the extensions page (what matters is recorded where it happens).
+function serialQuiet(fn) { serial(fn).catch(function () { /* see above */ }); }
 
 function bump(kind) {
   return serial(async function () {
@@ -157,7 +160,7 @@ async function getUserFilters() {
 async function syncUserRules() {
   var s = await getSettings();
   var text = s.web ? await getUserFilters() : '';
-  var rules = BBFilters.compileNetwork(text).rules.slice(0, MAX_USER_RULES);
+  var rules = BBFilters.compileNetwork(text, { strict: true }).rules.slice(0, MAX_USER_RULES);
   rules.forEach(function (r, i) { r.id = USER_RULE_BASE + i; });
   var old = (await chrome.declarativeNetRequest.getDynamicRules())
     .map(function (r) { return r.id; })
@@ -166,9 +169,7 @@ async function syncUserRules() {
     await chrome.declarativeNetRequest.updateDynamicRules({ removeRuleIds: old, addRules: rules });
   } catch (e) {
     await chrome.declarativeNetRequest.updateDynamicRules({ removeRuleIds: old });
-    for (var i = 0; i < rules.length; i++) {
-      await chrome.declarativeNetRequest.updateDynamicRules({ addRules: [rules[i]] }).catch(function () { /* skip it */ });
-    }
+    await addRulesSafely(rules); // in halves, so one refused rule doesn't take thousands of calls
   }
 }
 
@@ -197,7 +198,12 @@ async function syncSiteRules() {
   var old = (await chrome.declarativeNetRequest.getDynamicRules())
     .map(function (x) { return x.id; })
     .filter(function (id) { return id >= TSBSiteRules.RULE_BASE && id < TSBSiteRules.RULE_BASE + 10000; });
-  await chrome.declarativeNetRequest.updateDynamicRules({ removeRuleIds: old, addRules: out.rules });
+  try {
+    await chrome.declarativeNetRequest.updateDynamicRules({ removeRuleIds: old, addRules: out.rules });
+  } catch (e) { // one rule the browser refuses (e.g. no room left) must not cost all the others
+    await chrome.declarativeNetRequest.updateDynamicRules({ removeRuleIds: old });
+    await addRulesSafely(out.rules);
+  }
   var had = await chrome.scripting.getRegisteredContentScripts({ ids: [POPUP_SCRIPT_ID] });
   if (had.length) await chrome.scripting.unregisterContentScripts({ ids: [POPUP_SCRIPT_ID] });
   if (out.popupHosts.length) {
@@ -517,19 +523,23 @@ chrome.contextMenus.onClicked.addListener(function (info, tab) {
 // ---------- keyboard shortcuts (manifest "commands") ----------
 
 // Same as the popup's "Protected on this site" button: switch the site off/on, then reload it.
-async function toggleSite(tab) {
+// Switches blocking off (off true) or back on (off false) for the tab's site, or flips it (off undefined:
+// the keyboard shortcut), then reloads the tab once the rule is in place.
+async function setSiteOff(tab, off) {
   var host = hostOf(tab.url);
-  if (!host || TSBWeb.isTwitchHost(host)) return;
+  if (!host || TSBWeb.isTwitchHost(host)) return false;
   var s = await getSettings();
-  if (!s.web) return;
+  if (!s.web) return false;
   var list = await getSitesOff();
-  var wasOff = isOffFor(host, list);
+  if (typeof off !== 'boolean') off = !isOffFor(host, list);
   list = list.filter(function (e) { return !isOffFor(host, [e]); });
-  if (!wasOff) list.unshift(host); // newest first, so a full list never drops it
+  if (off) list.unshift(host); // newest first, so a full list never drops it
   await chrome.storage.local.set({ sitesOff: TSBWeb.cleanSites(list) });
   await serial(syncSites); // the rule must be in place before the page loads again
   await chrome.tabs.reload(tab.id);
+  return true;
 }
+function toggleSite(tab) { return setSiteOff(tab); }
 
 chrome.commands.onCommand.addListener(function (command, tab) {
   var got = tab && typeof tab.id === 'number' ? Promise.resolve(tab)
@@ -589,8 +599,8 @@ chrome.runtime.onInstalled.addListener(function () {
   });
 });
 
-chrome.runtime.onStartup.addListener(function () { serial(ensureAlarm); serial(syncRulesets); });
-serial(ensureAlarm);
+chrome.runtime.onStartup.addListener(function () { serialQuiet(ensureAlarm); serialQuiet(syncRulesets); });
+serialQuiet(ensureAlarm);
 setupBadge();
 
 chrome.storage.onChanged.addListener(function (changes, area) {
@@ -601,26 +611,26 @@ chrome.storage.onChanged.addListener(function (changes, area) {
   }
   if (area !== 'local') return;
   if (SYNC_KEYS.some(function (k) { return changes[k]; })) syncSoon();
-  if (changes.sitesOff) serial(syncSites);
+  if (changes.sitesOff) serialQuiet(syncSites);
   if (changes.siteRules) siteRulesCache = null;
-  if (changes.siteRules || changes.sitesOff || changes.globalRules) serial(syncSiteRules);
-  if (changes.sitesOff || changes.userFilters) serial(function () { return syncScriptlets(false); });
-  if (changes.userFilters) { resetCosmetic(); serial(syncUserRules); }
-  if (changes.customData) { resetCosmetic(); serial(syncCustomRules); }
+  if (changes.siteRules || changes.sitesOff || changes.globalRules) serialQuiet(syncSiteRules);
+  if (changes.sitesOff || changes.userFilters) serialQuiet(function () { return syncScriptlets(false); });
+  if (changes.userFilters) { resetCosmetic(); serialQuiet(syncUserRules); }
+  if (changes.customData) { resetCosmetic(); serialQuiet(syncCustomRules); }
   if (!changes.settings) return;
   var a = TSBSettings.clean(changes.settings.oldValue);
   var b = TSBSettings.clean(changes.settings.newValue);
-  if (a.drops !== b.drops || a.intervalMin !== b.intervalMin) serial(schedule); // ads toggle keeps the timer
+  if (a.drops !== b.drops || a.intervalMin !== b.intervalMin) serialQuiet(schedule); // ads toggle keeps the timer
   var listsChanged = TSBSettings.enabledLists(a).join() !== TSBSettings.enabledLists(b).join();
-  if (a.web !== b.web || listsChanged) { serial(syncRulesets); serial(function () { return syncScriptlets(false); }); }
-  if (a.web !== b.web) { serial(syncUserRules); serial(syncSiteRules); serial(syncCustomRules); }
-  if (a.web !== b.web || a.lists.malware !== b.lists.malware) serial(syncMalwarePage);
+  if (a.web !== b.web || listsChanged) { serialQuiet(syncRulesets); serialQuiet(function () { return syncScriptlets(false); }); }
+  if (a.web !== b.web) { serialQuiet(syncUserRules); serialQuiet(syncSiteRules); serialQuiet(syncCustomRules); }
+  if (a.web !== b.web || a.lists.malware !== b.lists.malware) serialQuiet(syncMalwarePage);
   if (listsChanged) resetCosmetic();
 });
 
 chrome.alarms.onAlarm.addListener(function (a) {
-  if (a.name === 'drops') serial(function () { return checkDrops(false); });
-  else if (a.name === 'drops-close') serial(function () { return closeAutoTab(); });
+  if (a.name === 'drops') serialQuiet(function () { return checkDrops(false); });
+  else if (a.name === 'drops-close') serialQuiet(function () { return closeAutoTab(); });
 });
 
 chrome.runtime.onMessage.addListener(function (msg, sender, sendResponse) {
@@ -640,7 +650,8 @@ chrome.runtime.onMessage.addListener(function (msg, sender, sendResponse) {
     onCssTokens(sender, msg.tokens).catch(function () { /* ignore */ });
     return false;
   }
-  if (msg.type === 'stat' && ((fromPlayer && msg.kind === 'ad') || (fromTwitch && msg.kind === 'drop'))) {
+  if (msg.type === 'stat' && ((fromPlayer && msg.kind === 'ad') || (fromTwitch && msg.kind === 'drop')) &&
+      perMinute(statTimes, sender.tab.id, 10)) {
     bump(msg.kind === 'ad' ? 'ads' : 'drops');
     return false;
   }
@@ -656,6 +667,13 @@ chrome.runtime.onMessage.addListener(function (msg, sender, sendResponse) {
   if (msg.type === 'log-clear' && fromPopup && typeof msg.tabId === 'number') {
     logSerial(function () { return chrome.storage.session.remove('log:' + msg.tabId); })
       .then(function () { sendResponse({ ok: true }); });
+    return true;
+  }
+  if (msg.type === 'site-off' && fromPopup && typeof msg.tabId === 'number' && typeof msg.off === 'boolean') {
+    chrome.tabs.get(msg.tabId)
+      .then(function (tab) { return setSiteOff(tab, msg.off); })
+      .then(function (ok) { sendResponse({ ok: ok }); })
+      .catch(function () { sendResponse({ ok: false }); });
     return true;
   }
   if (msg.type === 'drops-done' && fromTwitch) {
@@ -721,16 +739,18 @@ chrome.runtime.onMessage.addListener(function (msg, sender, sendResponse) {
 });
 
 // ---------- Twitch ad history ----------
-// Page scripts on Twitch can post notes too: at most 20 a minute per tab, whatever the frame.
+// Page scripts on Twitch can post notes and counter bumps too: a few a minute per tab, whatever the frame.
 var noteTimes = new Map(); // tabId -> times of the last notes
-function noteAllowed(tabId) {
+var statTimes = new Map(); // tabId -> times of the last counter bumps
+function perMinute(map, tabId, max) {
   var now = Date.now();
-  var list = (noteTimes.get(tabId) || []).filter(function (x) { return now - x < 60000; });
-  if (list.length >= 20) { noteTimes.set(tabId, list); return false; }
+  var list = (map.get(tabId) || []).filter(function (x) { return now - x < 60000; });
+  if (list.length >= max) { map.set(tabId, list); return false; }
   list.push(now);
-  noteTimes.set(tabId, list);
+  map.set(tabId, list);
   return true;
 }
+function noteAllowed(tabId) { return perMinute(noteTimes, tabId, 20); }
 function uiText(key) { return chrome.i18n.getMessage(key) || key; }
 // The notes the Twitch filter writes in the tab's console, kept for the popup (newest first, 20 at most).
 function addTwitchNote(text) {
@@ -812,5 +832,7 @@ if (chrome.declarativeNetRequest.onRuleMatchedDebug) {
 chrome.tabs.onRemoved.addListener(function (tabId) {
   logBuf.delete(tabId);
   noteTimes.delete(tabId);
+  statTimes.delete(tabId);
+  chrome.storage.session.remove('picker:' + tabId).catch(function () { /* fine */ });
   logSerial(function () { return chrome.storage.session.remove('log:' + tabId); });
 });

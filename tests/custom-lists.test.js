@@ -10,6 +10,11 @@ test('list address: only plain https addresses of real sites', () => {
   assert.equal(L.cleanListUrl('https://user:pw@example.com/l.txt'), null);
   assert.equal(L.cleanListUrl('https://localhost/l.txt'), null);
   assert.equal(L.cleanListUrl('https://192.168.1.1/l.txt'), null);
+  // names that only exist on a home or office network: a backup or sync can't send a download there
+  assert.equal(L.cleanListUrl('https://router.lan/l.txt'), null);
+  assert.equal(L.cleanListUrl('https://nas.local/l.txt'), null);
+  assert.equal(L.cleanListUrl('https://wiki.intranet/l.txt'), null);
+  assert.equal(L.cleanListUrl('https://lists.corp./l.txt'), null);
   assert.equal(L.cleanListUrl('https://[::1]/l.txt'), null);
   assert.equal(L.cleanListUrl('javascript:alert(1)'), null);
   assert.equal(L.cleanListUrl('https://example.com/' + 'a'.repeat(2100)), null);

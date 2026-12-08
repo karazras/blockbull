@@ -35,7 +35,7 @@
       lists: cleanLists(s.lists)
     };
     // Twitch extras: keep playing in a background tab, press "Start watching"
-    // on content warnings, accept the 18+ warning (off unless chosen)
+    // on content warnings (the 18+ warning is never accepted for the user)
     TWITCH_SWITCHES.forEach(function (k) { out[k] = typeof s[k] === 'boolean' ? s[k] : DEFAULTS[k]; });
     return out;
   }
