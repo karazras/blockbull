@@ -54,6 +54,8 @@ Notes
 Filter lists by their authors: EasyList, EasyList Spanish and EasyPrivacy by The EasyList authors (GPLv3 / CC BY-SA 3.0); uBlock filters by the uBlock Origin team (GPLv3); AdGuard URL Tracking filter by AdGuard (GPLv3); Easylist Cookie List and Fanboy's Annoyance List by The EasyList authors / Fanboy (CC BY 3.0); Peter Lowe's list (pgl.yoyo.org); Malicious URL Blocklist by curben with data from URLhaus by abuse.ch (CC0 / MIT); EasyList Germany, Italy, Portuguese, Dutch and Polish by The EasyList authors (GPLv3 / CC BY-SA 3.0); Liste FR by its authors (CC BY-SA 3.0). BlockBull is open source under GPL-3.0.
 
 BlockBull is an independent project. It is not affiliated with, endorsed by or sponsored by Twitch or by the filter list authors. Twitch is a trademark of Twitch Interactive, Inc.
+
+BlockBull is free. If it is useful to you, you can support it with a donation: https://paypal.me/karazras
 ```
 
 ### Description — Spanish
@@ -90,6 +92,8 @@ Notas
 Listas de filtros de sus autores: EasyList, EasyList Spanish y EasyPrivacy de The EasyList authors (GPLv3 / CC BY-SA 3.0); filtros de uBlock del equipo de uBlock Origin (GPLv3); AdGuard URL Tracking filter de AdGuard (GPLv3); Easylist Cookie List y Fanboy's Annoyance List de The EasyList authors / Fanboy (CC BY 3.0); lista de Peter Lowe (pgl.yoyo.org); Malicious URL Blocklist de curben con datos de URLhaus de abuse.ch (CC0 / MIT); EasyList Germany, Italy, Portuguese, Dutch y Polish de The EasyList authors (GPLv3 / CC BY-SA 3.0); Liste FR de sus autores (CC BY-SA 3.0). BlockBull es código abierto con licencia GPL-3.0.
 
 BlockBull es un proyecto independiente. No tiene relación con Twitch ni con los autores de las listas, ni está respaldado ni patrocinado por ellos. Twitch es una marca de Twitch Interactive, Inc.
+
+BlockBull es gratis. Si te resulta útil, puedes apoyarlo con una donación: https://paypal.me/karazras
 ```
 
 ### Category

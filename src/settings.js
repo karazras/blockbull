@@ -16,7 +16,7 @@
   var MAX_USER_FILTERS = 100000; // characters in "My filters"
   // Where the "Donate" links of the popup and the settings page go (opened only when clicked).
   // Empty: the links stay hidden.
-  var DONATE_URL = '';
+  var DONATE_URL = 'https://paypal.me/karazras';
 
   function cleanLists(l) {
     l = l && typeof l === 'object' ? l : {};
