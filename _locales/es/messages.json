@@ -677,5 +677,17 @@
   },
   "noteEmbed": {
     "message": "Reproductor en otra web"
+  },
+  "btnDonate": {
+    "message": "Donar"
+  },
+  "optSupport": {
+    "message": "Apoya BlockBull"
+  },
+  "optSupportLead": {
+    "message": "BlockBull es gratis, sin anuncios y sin rastreo. Si te resulta útil, una donación ayuda a mantenerlo al día."
+  },
+  "btnDonatePaypal": {
+    "message": "Donar con PayPal"
   }
 }

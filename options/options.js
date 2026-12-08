@@ -12,6 +12,7 @@
   document.querySelectorAll('[data-i18n-placeholder]').forEach(function (el) { el.placeholder = t(el.getAttribute('data-i18n-placeholder')); });
   $('ver').textContent = 'v' + chrome.runtime.getManifest().version;
   document.title = 'BlockBull · ' + t('btnSettings');
+  if (TSBSettings.DONATE_URL) { $('donate').href = TSBSettings.DONATE_URL; $('support').hidden = false; }
 
   var toastTimer = 0;
   function toast(msg) {
