@@ -52,7 +52,7 @@ No tiene relación con Twitch ni con los autores de las listas.
    Pasa las pruebas, busca datos personales o claves y genera `dist\blockbull-<versión>.zip` solo con lo necesario.
 2. En el [panel de desarrollador](https://chrome.google.com/webstore/devconsole), sube el .zip y copia los textos de [docs/store-listing.md](docs/store-listing.md).
 3. Imágenes en `store-images/` e icono en `icons/icon128.png`.
-4. Política de privacidad: [docs/privacy-policy.md](docs/privacy-policy.md). Está publicada también como página web: usa su enlace público en la ficha.
+4. Política de privacidad: [docs/privacy-policy.md](docs/privacy-policy.md). Está publicada como página web en https://karazras.github.io/blockbull/privacy-policy.html (GitHub Pages, carpeta docs): esa es la dirección que va en la ficha.
 
 Para una versión nueva, sube `version` en `manifest.json` y vuelve a ejecutar el script.
 

@@ -158,7 +158,9 @@ All JavaScript is included in the package. No code is downloaded or evaluated (n
   - No uso ni transfiero datos para determinar solvencia o conceder préstamos.
 
 ### URL de la política de privacidad
-La dirección pública de la política (ver README). El contacto remite al correo de desarrollador que muestra la propia tienda.
+https://karazras.github.io/blockbull/privacy-policy.html
+
+El contacto remite al correo de desarrollador que muestra la propia tienda.
 
 ## 4. Distribución
 - Visibilidad: **Pública** (o "No listada" si solo quieres compartirla con un enlace).
