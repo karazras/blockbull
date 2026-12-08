@@ -399,4 +399,23 @@ test('procedural: regexes that can freeze the page are refused', () => {
   assert.deepEqual(compileCosmetic('a.com##div:has-text(/(\w*)*x/)').procedural, {});
   assert.deepEqual(compileCosmetic('a.com##div:has-text(/' + 'a'.repeat(201) + '/)').procedural, {});
   assert.deepEqual(compileCosmetic('a.com##div:has-text(/^Promo(ted)?$/)').procedural, { 'a.com': ['div:has-text(/^Promo(ted)?$/)'] });
+  // overlapping alternatives repeated, and many wildcards, are just as slow
+  assert.deepEqual(compileCosmetic('a.com##div:has-text(/(a|a)+$/)').procedural, {});
+  assert.deepEqual(compileCosmetic('a.com##div:has-text(/(a|aa)+b/)').procedural, {});
+  assert.deepEqual(compileCosmetic('a.com##div:matches-css(color: /.*.*.*x/)').procedural, {});
+  assert.deepEqual(compileCosmetic('a.com##div:has-text(/^(Ad|Sponsored)$/)').procedural, { 'a.com': ['div:has-text(/^(Ad|Sponsored)$/)'] });
+  assert.deepEqual(compileCosmetic('a.com##div:has-text(/Ad.*by.+x/)').procedural, { 'a.com': ['div:has-text(/Ad.*by.+x/)'] });
+});
+
+test('a huge list of different filters compiles quickly (no slow duplicate check)', () => {
+  const lines = [];
+  // selectors with a top-level comma all land in one list: the old check took ~30 s here
+  for (let i = 0; i < 60000; i++) lines.push('##.x' + i + ', .y' + i);
+  lines.push('##.x5, .y5', 'a.com##.y', 'a.com##.y');
+  const t0 = Date.now();
+  const db = compileCosmetic(lines.join('\n'));
+  const ms = Date.now() - t0;
+  assert.equal(db.complex.length, 60000);
+  assert.deepEqual(db.specific['a.com'], ['.y']);
+  assert.ok(ms < 3000, 'took ' + ms + ' ms');
 });

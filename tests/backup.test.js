@@ -58,6 +58,13 @@ test('a backup cannot switch off a whole ending such as "com"', () => {
   assert.deepEqual(Object.keys(back.siteRules), ['a.example']);
 });
 
+test('a backup or synced data cannot switch off a country ending such as "co.uk" either', () => {
+  const back = B.parseBackup(JSON.stringify({ app: 'BlockBull', format: 1, sitesOff: ['co.uk', 'com.br', 'news.co.uk', 'example.com'],
+    siteRules: { 'co.uk': { popups: true }, 'shop.com.br': { popups: true } } }));
+  assert.deepEqual(back.sitesOff, ['news.co.uk', 'example.com']);
+  assert.deepEqual(Object.keys(back.siteRules), ['shop.com.br']);
+});
+
 test('a backup carries the advanced Everywhere rules', () => {
   const file = B.makeBackup({ globalRules: { types: { '3p-script': 'block' }, block: ['ads.example'] } }, '1.6.0');
   const back = B.parseBackup(JSON.stringify(file));

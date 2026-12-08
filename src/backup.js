@@ -43,20 +43,20 @@
     var obj;
     try { obj = JSON.parse(text); } catch (e) { return null; }
     if (!obj || typeof obj !== 'object' || obj.app !== APP || obj.format !== FORMAT) return null;
-    // a file can't switch blocking off for a whole ending such as "com": every site needs a dot
+    // a file (or synced data) can't switch blocking off for a whole ending such as "com" or "co.uk"
     var rules = R.cleanSiteRules(obj.siteRules);
-    Object.keys(rules).forEach(function (h) { if (!hasDot(h)) delete rules[h]; });
+    Object.keys(rules).forEach(function (h) { if (!isSite(h)) delete rules[h]; });
     return {
       settings: S.clean(obj.settings),
       userFilters: S.cleanUserFilters(obj.userFilters),
-      sitesOff: W.cleanSites(obj.sitesOff).filter(hasDot),
+      sitesOff: W.cleanSites(obj.sitesOff).filter(isSite),
       siteRules: rules,
       globalRules: R.cleanGlobal(obj.globalRules), // older backups have none: clears them
       customLists: listUrls(obj.customLists)
     };
   }
 
-  function hasDot(h) { return h.indexOf('.') > 0; }
+  function isSite(h) { return h.indexOf('.') > 0 && !R.isSuffix(h); }
 
   var api = { MAX_BYTES: MAX_BYTES, makeBackup: makeBackup, parseBackup: parseBackup };
   if (node) module.exports = api;

@@ -169,6 +169,12 @@
     return out;
   }
 
+  // A whole ending, not a site: "com", or "co.uk" / "com.br" (a common second level under a country code).
+  function isSuffix(host) {
+    var l = String(host || '').split('.');
+    return l.length < 2 || (l.length === 2 && SLD[l[0]] === 1 && l[1].length === 2);
+  }
+
   // "a.b.example.co.uk" -> "example.co.uk" (close enough to tell a site's own servers from others).
   function siteOf(host) {
     var l = String(host || '').split('.');
@@ -181,7 +187,7 @@
     SWITCHES: SWITCHES, UI_SWITCHES: UI_SWITCHES, TYPE_ROWS: TYPE_ROWS, MAX_HOSTS: MAX_HOSTS, MAX_DOMAINS: MAX_DOMAINS, RULE_BASE: RULE_BASE,
     cleanSiteRules: cleanSiteRules, cleanEntry: cleanEntry, cleanGlobal: cleanGlobal, isEmpty: isEmpty,
     switchOn: switchOn, setSwitch: setSwitch, compileSiteRules: compileSiteRules, entryFor: entryFor,
-    matchPatterns: matchPatterns, siteOf: siteOf
+    matchPatterns: matchPatterns, siteOf: siteOf, isSuffix: isSuffix
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.TSBSiteRules = api;
