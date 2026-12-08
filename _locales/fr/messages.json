@@ -3,7 +3,7 @@
     "message": "BlockBull"
   },
   "extDesc": {
-    "message": "Bloque pubs, traqueurs, bandeaux de cookies et nuisances sur tous les sites. Masque ce que tu veux en un clic. 100 % local."
+    "message": "Bloque pubs, traqueurs, bandeaux de cookies et nuisances sur tous les sites. Masque ce que tu veux en un clic. Aucun pistage."
   },
   "popupAds": {
     "message": "Pubs Twitch"
@@ -636,12 +636,6 @@
   "optAutoStartHint": {
     "message": "Certains directs commencent derrière un avertissement de contenu. BlockBull clique sur le bouton pour vous."
   },
-  "optAutoMature": {
-    "message": "Accepter l'avertissement 18+"
-  },
-  "optAutoMatureHint": {
-    "message": "Activez-le seulement si vous êtes majeur. Il clique sur le bouton des directs pour adultes."
-  },
   "historyTitle": {
     "message": "Dernières pubs"
   },
@@ -662,9 +656,6 @@
   },
   "logEmpty": {
     "message": "Rien de bloqué pour le moment. Rechargez la page pour tout voir depuis le début."
-  },
-  "logDevOnly": {
-    "message": "Le navigateur ne montre les adresses bloquées qu’aux extensions chargées en mode développeur."
   },
   "btnClear": {
     "message": "Vider"

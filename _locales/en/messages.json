@@ -3,7 +3,7 @@
     "message": "BlockBull"
   },
   "extDesc": {
-    "message": "Blocks ads, trackers, cookie notices and annoyances on every website. Hide anything with one click. Runs locally."
+    "message": "Blocks ads, trackers, cookie notices and annoyances on every website. Hide anything with one click. No tracking."
   },
   "popupAds": {
     "message": "Twitch ads"
@@ -636,12 +636,6 @@
   "optAutoStartHint": {
     "message": "Some streams start behind a content warning. BlockBull presses the button for you."
   },
-  "optAutoMature": {
-    "message": "Accept the 18+ warning for me"
-  },
-  "optAutoMatureHint": {
-    "message": "Only switch this on if you are an adult. It presses the button on streams for adults."
-  },
   "historyTitle": {
     "message": "Recent ad breaks"
   },
@@ -662,9 +656,6 @@
   },
   "logEmpty": {
     "message": "Nothing blocked yet. Reload the page to see it from the start."
-  },
-  "logDevOnly": {
-    "message": "The browser only shows blocked addresses to extensions loaded in developer mode."
   },
   "btnClear": {
     "message": "Clear"

@@ -26,10 +26,20 @@ New-Item -ItemType Directory -Force dist | Out-Null
 $zip = Join-Path $root "dist\blockbull-$version.zip"
 if (Test-Path $zip) { Remove-Item -LiteralPath $zip }
 Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
+# The store build leaves out declarativeNetRequestFeedback: it only powers the request log, and browsers
+# only give that log to extensions loaded by hand (developer mode). The copy in this folder keeps it.
+$storeManifest = (Get-Content manifest.json -Raw -Encoding UTF8) -replace '(?m)^\s*"declarativeNetRequestFeedback",\r?\n', ''
+if ($storeManifest -match 'declarativeNetRequestFeedback') { throw 'Could not drop declarativeNetRequestFeedback from the store manifest.' }
+$null = $storeManifest | ConvertFrom-Json # still valid JSON
 $archive = [System.IO.Compression.ZipFile]::Open($zip, 'Create')
 try {
   foreach ($f in $files) {
     $rel = $f.FullName.Substring($root.Length + 1).Replace('\', '/')
+    if ($rel -eq 'manifest.json') {
+      $w = New-Object System.IO.StreamWriter(($archive.CreateEntry($rel, 'Optimal')).Open(), (New-Object System.Text.UTF8Encoding($false)))
+      try { $w.Write($storeManifest) } finally { $w.Dispose() }
+      continue
+    }
     [void][System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive, $f.FullName, $rel, 'Optimal')
   }
 } finally { $archive.Dispose() }

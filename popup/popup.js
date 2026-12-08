@@ -140,7 +140,8 @@
 
   function renderLog(state) {
     var panel = $('logPanel');
-    panel.hidden = state !== 'on' && state !== 'off';
+    // The store build has no request log (the browser only gives it to extensions loaded by hand).
+    panel.hidden = !HAS_LOG || (state !== 'on' && state !== 'off');
     if (panel.hidden) return;
     var ul = $('log');
     ul.textContent = '';
@@ -158,8 +159,7 @@
     var n = ul.children.length;
     $('logCount').hidden = !n;
     $('logCount').textContent = String(n);
-    $('logEmpty').hidden = !HAS_LOG || n > 0;
-    $('logDev').hidden = HAS_LOG;
+    $('logEmpty').hidden = n > 0;
     $('logBar').hidden = !n;
   }
 

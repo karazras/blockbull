@@ -3,7 +3,7 @@
     "message": "BlockBull"
   },
   "extDesc": {
-    "message": "Blocca pubblicità, tracker, avvisi sui cookie e fastidi su ogni sito. Nascondi ciò che vuoi con un clic. Tutto in locale."
+    "message": "Blocca pubblicità, tracker, avvisi sui cookie e fastidi su ogni sito. Nascondi ciò che vuoi con un clic. Nessun tracciamento."
   },
   "popupAds": {
     "message": "Pubblicità Twitch"
@@ -636,12 +636,6 @@
   "optAutoStartHint": {
     "message": "Alcune dirette partono dietro un avviso sui contenuti. BlockBull preme il pulsante per te."
   },
-  "optAutoMature": {
-    "message": "Accetta l'avviso 18+ da solo"
-  },
-  "optAutoMatureHint": {
-    "message": "Attivalo solo se sei maggiorenne. Preme il pulsante delle dirette per adulti."
-  },
   "historyTitle": {
     "message": "Ultime pubblicità"
   },
@@ -662,9 +656,6 @@
   },
   "logEmpty": {
     "message": "Ancora niente di bloccato. Ricarica la pagina per vederlo dall’inizio."
-  },
-  "logDevOnly": {
-    "message": "Il browser mostra gli indirizzi bloccati solo alle estensioni caricate in modalità sviluppatore."
   },
   "btnClear": {
     "message": "Svuota"

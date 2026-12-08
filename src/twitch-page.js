@@ -1,13 +1,12 @@
 /*
  * Content script (isolated world) on Twitch and on Twitch players inside other sites: presses
- * "Start watching" on content warnings (autoStart) and, only if you switch it on, accepts the 18+
- * warning (autoMature). These are the same buttons you would click; nothing else on the page is touched.
+ * "Start watching" on content classification warnings (autoStart). The 18+ warning is never accepted
+ * for you. It is the same button you would click; nothing else on the page is touched.
  */
 (function () {
   'use strict';
   var GATES = [
-    { key: 'autoStart', sel: '[data-a-target="content-classification-gate-overlay-start-watching-button"]' },
-    { key: 'autoMature', sel: '[data-a-target="player-overlay-mature-accept"]' }
+    { key: 'autoStart', sel: '[data-a-target="content-classification-gate-overlay-start-watching-button"]' }
   ];
   var current = TSBSettings.clean(null);
   var clicked = new WeakSet();
@@ -37,6 +36,6 @@
   });
 
   new MutationObserver(function () {
-    if (current.autoStart || current.autoMature) soon();
+    if (current.autoStart) soon();
   }).observe(document, { childList: true, subtree: true });
 })();

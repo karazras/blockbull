@@ -88,13 +88,17 @@ test('regional list for the browser language', () => {
   for (const id of S.REGIONAL_IDS) assert.ok(S.LIST_IDS.includes(id) && S.DEFAULTS.lists[id] === false, id);
 });
 
-test('Twitch extras: on by default except the 18+ warning; non-booleans fall back', () => {
+test('Twitch extras: on by default, no 18+ switch at all; non-booleans fall back', () => {
   const s = S.clean(null);
   assert.equal(s.keepPlaying, true);
   assert.equal(s.autoStart, true);
-  assert.equal(s.autoMature, false);
   const t = S.clean({ keepPlaying: false, autoMature: true, autoStart: 'no' });
   assert.equal(t.keepPlaying, false);
-  assert.equal(t.autoMature, true);
   assert.equal(t.autoStart, true);
+  assert.equal('autoMature' in t, false, 'an old stored 18+ switch is dropped');
+});
+
+test('drop claiming is off until you switch it on (store single-purpose rule); a saved choice is kept', () => {
+  assert.equal(S.clean(null).drops, false);
+  assert.equal(S.clean({ drops: true }).drops, true);
 });

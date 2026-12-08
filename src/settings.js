@@ -9,9 +9,9 @@
   // Regional lists, by the browser language that switches them on at install ("es" is already in "ads").
   var REGIONAL = { de: 'germany', fr: 'france', it: 'italy', pt: 'portuguese', nl: 'dutch', pl: 'polish' };
   var REGIONAL_IDS = Object.keys(REGIONAL).map(function (k) { return REGIONAL[k]; });
-  var DEFAULTS = { ads: true, coverAds: false, web: true, drops: true, intervalMin: 15, lists: LISTS, advanced: false,
-    keepPlaying: true, autoStart: true, autoMature: false };
-  var TWITCH_SWITCHES = ['keepPlaying', 'autoStart', 'autoMature'];
+  var DEFAULTS = { ads: true, coverAds: false, web: true, drops: false, intervalMin: 15, lists: LISTS, advanced: false,
+    keepPlaying: true, autoStart: true };
+  var TWITCH_SWITCHES = ['keepPlaying', 'autoStart'];
   var INTERVALS = [5, 10, 15, 30, 60];
   var MAX_USER_FILTERS = 100000; // characters in "My filters"
 
