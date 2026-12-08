@@ -17,7 +17,7 @@ Sube `dist/blockbull-<versión>.zip` (lo crea `.\scripts\package.ps1`).
 `BlockBull` (sale solo del manifest)
 
 ### Resumen (lo toma del manifest, máx. 132 caracteres)
-- EN: Blocks ads, trackers, cookie notices and annoyances on every website. Hide anything with one click. Runs locally.
+- EN: Blocks ads, trackers, cookie notices and annoyances on every website. Hide anything with one click. No tracking.
 - ES: Bloquea anuncios, rastreadores, avisos de cookies y molestias en todas las webs. Oculta lo que quieras con un clic.
 
 ### Descripción — English
@@ -38,7 +38,7 @@ BlockBull is a fast, private ad blocker for every website.
 • My filters: write your own rules, in the same format as other well-known blockers: block a domain with ||example.com^, hide something with example.com##.banner, or use advanced filters such as :has-text(), :upward(), :remove() and :style().
 • Your choice, per site: switch blocking off for any site in one click, and manage that list in Settings.
 • Backup: export all your settings and filters to a file and import them on another computer. Or switch on sync to keep them the same on your computers through your browser's own sync.
-• Works on hard sites too. Example: Twitch puts ads inside the video stream, so BlockBull uses a special filter there. It switches the player to an ad-free version of the same stream; if there is none, the ad plays and the stream comes back on its own, never frozen (in Settings you can have BlockBull cover and mute it instead). It can also claim your Twitch drops for you while you watch.
+• Works on hard sites too. Example: Twitch puts ads inside the video stream, so BlockBull uses a special filter there. It switches the player to an ad-free version of the same stream; if there is none, the ad plays and the stream comes back on its own, never frozen (in Settings you can have BlockBull cover and mute it instead). It also works in Twitch players embedded in other sites, keeps the stream at full quality when its tab is in the background, presses "Start watching" on content-classification notices, and the panel lists what it did in each ad break. Optional, off by default: claim your Twitch drops while you watch and see each campaign's progress in the panel.
 • Simple panel: see how many requests were blocked on the page, switch the site off, hide an element or open Settings.
 
 Privacy first
@@ -48,7 +48,7 @@ Privacy first
 • Settings and your own filters stay on your device, unless you switch on sync: then they go through your browser's own sync, never to us.
 
 Notes
-• The Twitch filter works on www.twitch.tv (not on embedded players on other sites). Drop claiming supports Twitch in English, Spanish, French, German, Portuguese, Italian, Polish and Russian.
+• The Twitch filter works on www.twitch.tv and in Twitch players embedded in other sites. Drop claiming (off by default) supports Twitch in English, Spanish, French, German, Portuguese, Italian, Polish and Russian.
 • Page scripts (scriptlets) come only from the bundled lists, never from My filters: extensions may not run code written after install.
 
 Filter lists by their authors: EasyList, EasyList Spanish and EasyPrivacy by The EasyList authors (GPLv3 / CC BY-SA 3.0); uBlock filters by the uBlock Origin team (GPLv3); AdGuard URL Tracking filter by AdGuard (GPLv3); Easylist Cookie List and Fanboy's Annoyance List by The EasyList authors / Fanboy (CC BY 3.0); Peter Lowe's list (pgl.yoyo.org); Malicious URL Blocklist by curben with data from URLhaus by abuse.ch (CC0 / MIT); EasyList Germany, Italy, Portuguese, Dutch and Polish by The EasyList authors (GPLv3 / CC BY-SA 3.0); Liste FR by its authors (CC BY-SA 3.0). BlockBull is open source under GPL-3.0.
@@ -74,7 +74,7 @@ BlockBull es un bloqueador de anuncios rápido y privado para todas las webs.
 • Mis filtros: escribe tus propias reglas, con el mismo formato que otros bloqueadores conocidos: bloquea un dominio con ||ejemplo.com^, oculta algo con ejemplo.com##.banner o usa filtros avanzados como :has-text(), :upward(), :remove() y :style().
 • Tú decides en cada web: apaga el bloqueo en cualquier web con un clic y gestiona esa lista en Ajustes.
 • Copia de seguridad: exporta todos tus ajustes y filtros a un archivo e impórtalos en otro ordenador. O activa la sincronización para tenerlos igual en tus ordenadores con la sincronización del propio navegador.
-• Funciona también en webs difíciles. Por ejemplo, Twitch mete los anuncios dentro del vídeo, así que BlockBull usa allí un filtro especial: cambia el reproductor a una versión del mismo directo sin anuncios; si no la hay, se ve el anuncio y el directo vuelve solo, sin congelarse (en Ajustes puedes elegir que BlockBull lo tape y lo silencie). También puede reclamar tus drops de Twitch mientras ves.
+• Funciona también en webs difíciles. Por ejemplo, Twitch mete los anuncios dentro del vídeo, así que BlockBull usa allí un filtro especial: cambia el reproductor a una versión del mismo directo sin anuncios; si no la hay, se ve el anuncio y el directo vuelve solo, sin congelarse (en Ajustes puedes elegir que BlockBull lo tape y lo silencie). Funciona también en el reproductor de Twitch metido en otras webs, mantiene la calidad cuando la pestaña está en segundo plano, pulsa «Empezar a ver» en los avisos de contenido y el panel cuenta qué hizo en cada pausa de anuncios. Opcional, apagado por defecto: reclamar tus drops de Twitch mientras ves y ver en el panel el progreso de cada campaña.
 • Panel sencillo: mira cuántas peticiones se han bloqueado en la página, apágalo en esa web, oculta un elemento o abre Ajustes.
 
 Privacidad ante todo
@@ -84,7 +84,7 @@ Privacidad ante todo
 • Los ajustes y tus filtros se quedan en tu dispositivo, salvo que actives la sincronización: entonces van por la sincronización de tu navegador, nunca a nosotros.
 
 Notas
-• El filtro de Twitch funciona en www.twitch.tv (no en reproductores de Twitch incrustados en otras webs). Reclamar drops funciona con Twitch en inglés, español, francés, alemán, portugués, italiano, polaco y ruso.
+• El filtro de Twitch funciona en www.twitch.tv y en el reproductor de Twitch metido en otras webs. Reclamar drops (apagado por defecto) funciona con Twitch en inglés, español, francés, alemán, portugués, italiano, polaco y ruso.
 • Los scripts de página (scriptlets) solo vienen en las listas incluidas, nunca en Mis filtros: las extensiones no pueden ejecutar código escrito después de instalarlas.
 
 Listas de filtros de sus autores: EasyList, EasyList Spanish y EasyPrivacy de The EasyList authors (GPLv3 / CC BY-SA 3.0); filtros de uBlock del equipo de uBlock Origin (GPLv3); AdGuard URL Tracking filter de AdGuard (GPLv3); Easylist Cookie List y Fanboy's Annoyance List de The EasyList authors / Fanboy (CC BY 3.0); lista de Peter Lowe (pgl.yoyo.org); Malicious URL Blocklist de curben con datos de URLhaus de abuse.ch (CC0 / MIT); EasyList Germany, Italy, Portuguese, Dutch y Polish de The EasyList authors (GPLv3 / CC BY-SA 3.0); Liste FR de sus autores (CC BY-SA 3.0). BlockBull es código abierto con licencia GPL-3.0.
@@ -107,21 +107,17 @@ Opcional. Si no tienes, déjalo vacío.
 
 ### Propósito único (Single purpose)
 ```
-Ad blocking: block ads, trackers and other unwanted page elements on websites, using bundled filter lists, the user's own filters and an element picker. On sites that serve ads inside the video stream, such as Twitch, a dedicated filter removes those ads; as part of the same ad-free Twitch viewing experience, it can also claim the Twitch drops the user has earned while watching.
+Ad blocking: block ads, trackers and other unwanted page elements on websites, using bundled filter lists, the user's own filters and an element picker. On sites that serve ads inside the video stream, such as Twitch, a dedicated filter removes those ads. The few Twitch-only extras serve the same uninterrupted, ad-free viewing (keep the stream playing in a background tab, press "Start watching" on content-classification notices, show what happened in each ad break) and, only if the user switches it on (off by default), claim the Twitch drops the user has earned while watching.
 ```
 
 ### Justificación de permisos
 **storage**
 ```
-Saves the user's settings (web blocking on/off, which bundled filter lists are on, the user's own filters including elements hidden with the picker, sites where blocking is switched off, per-site switches and advanced-mode rules, filter lists the user added by address with their compiled rules, Twitch ad blocking on/off, drop claiming on/off, check interval) and two local counters (Twitch ads skipped, drops claimed) on the device. Only if the user switches on "Sync my settings" are the settings (not the counters) also written to chrome.storage.sync, the browser's own sync; nothing is sent to the developer or anyone else.
+Saves the user's settings (web blocking on/off, which bundled filter lists are on, the user's own filters including elements hidden with the picker, sites where blocking is switched off, per-site switches and advanced-mode rules, filter lists the user added by address with their compiled rules, the Twitch switches, drop claiming on/off, check interval), two local counters (Twitch ads skipped, drops claimed), the last Twitch ad-break notes and the drops progress shown in the panel, all on the device (chrome.storage.local). chrome.storage.session (memory only) holds short-lived state: the id of the background drops tab and the element picker's pending selection. Only if the user switches on "Sync my settings" are the settings (not the counters) also written to chrome.storage.sync, the browser's own sync, with a random per-computer code so a computer does not re-apply its own changes; nothing is sent to the developer or anyone else.
 ```
 **declarativeNetRequest**
 ```
 Core of the ad blocker: the bundled rulesets (EasyList, uBlock filters, EasyPrivacy, Peter Lowe's list, URLhaus, AdGuard URL Tracking, and optionally the cookie, annoyance and regional lists) let the browser block ad, tracker and malware requests, remove tracking parameters from addresses, and swap scripts that pages need for packaged harmless stand-ins (resources/), without the extension reading the requests. Dynamic rules apply the user's own blocking filters, filter lists the user added by address, per-site switches and advanced-mode rules (including a Content-Security-Policy response header "script-src 'none'" on sites where the user switched JavaScript off), show a local warning page (blocked/blocked.html) instead of known malware sites, and switch blocking off on the sites the user chooses. The toolbar badge shows the number of blocked requests on the page.
-```
-**declarativeNetRequestFeedback**
-```
-Powers the popup's "This tab's log": which requests the extension's rules blocked, allowed or cleaned on the current tab, with their addresses, so the user can see why a page looks or behaves differently and fix it with a filter or a per-site setting (like uBlock Origin's logger). Browsers only deliver these events (onRuleMatchedDebug) to unpacked extensions; the store build shows a note instead. Entries stay in chrome.storage.session for that tab only (memory, cleared when the tab or browser closes) and are never sent anywhere.
 ```
 **activeTab**
 ```
@@ -141,11 +137,11 @@ Adds "Hide this element…" and "Remove this element" to the right-click menu, w
 ```
 **alarms**
 ```
-Runs the periodic drop check (every 5–60 minutes, chosen by the user) and closes the background inventory tab if the page does not finish.
+Only if the user switches drop claiming on (off by default): runs the periodic drop check (every 5–60 minutes, chosen by the user) and closes the background inventory tab if the page does not finish.
 ```
 **Host permissions http://*/* and https://*/***
 ```
-Ad blocking works on every site the user visits, so the extension needs access to all of them: a small content script reads the class/id names of page elements to hide matching ad containers with CSS. It reads nothing else and sends nothing out. On www.twitch.tv the same access lets content scripts wrap the Twitch video player's worker to replace ad playlists with the ad-free stream, and press the "Claim" buttons on the user's drops inventory page.
+Ad blocking works on every site the user visits, so the extension needs access to all of them: a small content script reads the class/id names of page elements to hide matching ad containers with CSS. It reads nothing else and sends nothing out. On www.twitch.tv and in Twitch players embedded in other sites (player.twitch.tv) the same access lets content scripts wrap the Twitch video player's worker to replace ad playlists with the ad-free stream, keep the page reporting itself as visible so the stream does not drop quality in a background tab, and press the "Start watching" button on content-classification notices. Only if the user switched drop claiming on, it presses the "Claim" buttons on the user's drops inventory page and reads that page's own inventory response to show each campaign's progress in the panel (kept on the device).
 ```
 
 ### ¿Usas código remoto? (Remote code)
@@ -171,5 +167,5 @@ La dirección pública de la política (ver README). El contacto remite al corre
 
 ## 5. Notas para el revisor (campo "Notes for reviewers", si aparece)
 ```
-To test web blocking: open any news site; ad requests are blocked by the bundled rulesets (rules/*.json, built from public filter lists by scripts/build-rules.js) and the badge shows the count. The popup can switch blocking off for the current site and start the element picker ("Hide an element"). The settings page (Options) switches each filter list on or off, edits "My filters", the list of switched-off sites and per-site settings, and exports/imports a backup file. "Lists from other sources" in Settings adds a filter list by https:// address (try https://easylist-downloads.adblockplus.org/easylistspanish.txt). "Advanced mode" in Settings turns the popup's site panel into a block/allow table. "Sync my settings" (off by default) uses chrome.storage.sync. Keyboard shortcuts: Alt+Shift+H, Alt+Shift+K, Alt+Shift+O. Right-click on a page offers "Hide this element…" and "Remove this element". The popup's "Settings for this site" panel has per-site switches. Page scripts for anti-adblock walls are in rules/scriptlets-*.js (library: src/scriptlets-lib.js). To test the Twitch filter: open any live channel on https://www.twitch.tv. Ad removal happens inside the Twitch player's worker (src/worker-core.js, src/hls-utils.js). Drop claiming opens https://www.twitch.tv/drops/inventory?tsb=auto in a muted background tab while a channel tab is open, presses visible "Claim" buttons (src/drops.js) and closes the tab. The code is not minified or obfuscated. Unit tests are in the source repository (node --test).
+To test web blocking: open any news site; ad requests are blocked by the bundled rulesets (rules/*.json, built from public filter lists by scripts/build-rules.js) and the badge shows the count. The popup can switch blocking off for the current site and start the element picker ("Hide an element"). The settings page (Options) switches each filter list on or off, edits "My filters", the list of switched-off sites and per-site settings, and exports/imports a backup file. "Lists from other sources" in Settings adds a filter list by https:// address (try https://easylist-downloads.adblockplus.org/easylistspanish.txt). "Advanced mode" in Settings turns the popup's site panel into a block/allow table. "Sync my settings" (off by default) uses chrome.storage.sync. Keyboard shortcuts: Alt+Shift+H, Alt+Shift+K, Alt+Shift+O. Right-click on a page offers "Hide this element…" and "Remove this element". The popup's "Settings for this site" panel has per-site switches. Page scripts for anti-adblock walls are in rules/scriptlets-*.js (library: src/scriptlets-lib.js). To test the Twitch filter: open any live channel on https://www.twitch.tv. Ad removal happens inside the Twitch player's worker (src/worker-core.js, src/hls-utils.js). Drop claiming is off by default (switch it on in the popup or in Settings > Twitch); when on, it opens https://www.twitch.tv/drops/inventory?tsb=auto in a muted background tab while a channel tab is open, presses visible "Claim" buttons (src/drops.js) and closes the tab. The code is not minified or obfuscated. Unit tests are in the source repository (node --test).
 ```

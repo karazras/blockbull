@@ -636,12 +636,6 @@
   "optAutoStartHint": {
     "message": "Algunos directos salen tapados con un aviso de contenido. BlockBull pulsa el botón por ti."
   },
-  "optAutoMature": {
-    "message": "Aceptar solo el aviso de mayores de 18"
-  },
-  "optAutoMatureHint": {
-    "message": "Solo enciéndelo si eres mayor de edad. Pulsa por ti el botón de los directos para adultos."
-  },
   "historyTitle": {
     "message": "Últimos anuncios"
   },
@@ -662,9 +656,6 @@
   },
   "logEmpty": {
     "message": "Nada bloqueado todavía. Recarga la página para verlo desde el principio."
-  },
-  "logDevOnly": {
-    "message": "El navegador solo enseña las direcciones bloqueadas a extensiones instaladas en modo desarrollador."
   },
   "btnClear": {
     "message": "Vaciar"
