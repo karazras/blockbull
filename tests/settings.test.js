@@ -102,3 +102,15 @@ test('drop claiming is off until you switch it on (store single-purpose rule); a
   assert.equal(S.clean(null).drops, false);
   assert.equal(S.clean({ drops: true }).drops, true);
 });
+
+test('donate link: empty (hidden), or a PayPal https address that the README and the GitHub button also use', () => {
+  const u = S.DONATE_URL;
+  if (u === '') return;
+  const url = new URL(u);
+  assert.equal(url.protocol, 'https:');
+  assert.ok(['paypal.me', 'www.paypal.me', 'paypal.com', 'www.paypal.com'].includes(url.hostname), url.hostname);
+  const root = path.join(__dirname, '..');
+  for (const f of ['README.md', 'docs/store-listing.md', '.github/FUNDING.yml']) {
+    assert.ok(fs.readFileSync(path.join(root, f), 'utf8').includes(u), f + ' has the same address');
+  }
+});

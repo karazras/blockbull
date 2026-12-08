@@ -14,6 +14,9 @@
   var TWITCH_SWITCHES = ['keepPlaying', 'autoStart'];
   var INTERVALS = [5, 10, 15, 30, 60];
   var MAX_USER_FILTERS = 100000; // characters in "My filters"
+  // Where the "Donate" links of the popup and the settings page go (opened only when clicked).
+  // Empty: the links stay hidden.
+  var DONATE_URL = '';
 
   function cleanLists(l) {
     l = l && typeof l === 'object' ? l : {};
@@ -56,7 +59,7 @@
   }
 
   var api = {
-    DEFAULTS: DEFAULTS, TWITCH_SWITCHES: TWITCH_SWITCHES, INTERVALS: INTERVALS, LIST_IDS: LIST_IDS, REGIONAL_IDS: REGIONAL_IDS, MAX_USER_FILTERS: MAX_USER_FILTERS,
+    DEFAULTS: DEFAULTS, TWITCH_SWITCHES: TWITCH_SWITCHES, INTERVALS: INTERVALS, LIST_IDS: LIST_IDS, REGIONAL_IDS: REGIONAL_IDS, MAX_USER_FILTERS: MAX_USER_FILTERS, DONATE_URL: DONATE_URL,
     clean: clean, enabledLists: enabledLists, listForLanguage: listForLanguage, cleanUserFilters: cleanUserFilters
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

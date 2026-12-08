@@ -131,6 +131,11 @@ code { font: 12.5px ui-monospace, "Cascadia Mono", Consolas, monospace; color: v
 .credits li { margin-bottom: 6px; }
 .credits b { color: var(--text); font-weight: 600; }
 a { color: var(--brand-soft); }
+.donate {
+  display: inline-block; padding: 8px 18px; border-radius: 8px; background: var(--brand-strong);
+  color: #fff; font-weight: 600; text-decoration: none;
+}
+.donate:hover { background: var(--brand); }
 
 #toast {
   position: fixed; left: 50%; bottom: 24px; transform: translate(-50%, 20px); opacity: 0;

@@ -469,6 +469,8 @@
       .then(function () { $('power').disabled = false; });
   });
 
+  if (TSBSettings.DONATE_URL) { $('donate').href = TSBSettings.DONATE_URL; $('donate').hidden = false; }
+
   $('openSettings').addEventListener('click', function () {
     chrome.runtime.openOptionsPage().then(function () { window.close(); });
   });
