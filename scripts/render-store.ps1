@@ -6,7 +6,9 @@ $root = Split-Path -Parent $PSScriptRoot
 Set-Location $root
 New-Item -ItemType Directory -Force store-images | Out-Null
 
-foreach ($n in 16, 32, 48, 128) { node scripts\render.js $Browser assets\icon.html "icons\icon$n.png" $n $n 1 }
+foreach ($n in 16, 32, 48) { node scripts\render.js $Browser assets\icon.html "icons\icon$n.png" $n $n 1 }
+# the 128 px icon keeps a 16 px empty border, as the Chrome Web Store asks
+node scripts\render.js $Browser assets\icon-store.html icons\icon128.png 128 128 1
 node scripts\render.js $Browser assets\store\promo.html store-images\promo-440x280.png 440 280 1
 node scripts\render.js $Browser assets\store\shot.html store-images\screenshot-en-1280x800.png 1280 800 1
 
