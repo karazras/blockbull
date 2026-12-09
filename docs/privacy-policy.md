@@ -1,6 +1,6 @@
 # BlockBull — Privacy Policy / Política de privacidad
 
-Last updated / Última actualización: 7 December 2026 / 7 de diciembre de 2026
+Last updated / Última actualización: 9 December 2026 / 9 de diciembre de 2026
 
 ---
 
@@ -18,7 +18,7 @@ BlockBull is a browser extension that blocks ads, trackers, cookie notices and o
 
 - `gql.twitch.tv`: to ask for an ad-free version of the stream you are watching. These requests are anonymous. They send no cookies and no login token.
 - `usher.ttvnw.net`, `*.ttvnw.net`, `*.live-video.net`: Twitch's video servers, to load that ad-free version.
-- `www.twitch.tv/drops/inventory`: only if you switch on drop claiming: your drops inventory page, opened in a muted background tab to press the "Claim" buttons, exactly as you would by hand.
+- `www.twitch.tv/drops/inventory`: only if you switch on drop claiming: your drops inventory page, loaded in a hidden frame inside the Twitch tab you are watching (no new tab or window) to press the "Claim" buttons, exactly as you would by hand.
 - The address of a filter list you add yourself under “Lists from other sources”, only when you add it or press “Update” (also when you restore a backup or sync from a computer that has such lists). The request carries no cookies and no data about you; like any download, that site sees your IP address.
 
 Nothing is sent to the developer or to any third party.
@@ -61,7 +61,7 @@ BlockBull es una extensión del navegador que bloquea anuncios, rastreadores, av
 
 - `gql.twitch.tv`: para pedir una versión sin anuncios del directo que estás viendo. Estas peticiones son anónimas: no envían cookies ni tu token de sesión.
 - `usher.ttvnw.net`, `*.ttvnw.net`, `*.live-video.net`: los servidores de vídeo de Twitch, para cargar esa versión sin anuncios.
-- `www.twitch.tv/drops/inventory`: solo si activas reclamar drops: tu inventario de drops, que se abre en una pestaña silenciada de fondo para pulsar los botones "Reclamar", igual que harías tú a mano.
+- `www.twitch.tv/drops/inventory`: solo si activas reclamar drops: tu inventario de drops, que se carga escondido dentro de la pestaña de Twitch que estás viendo (sin abrir pestañas ni ventanas) para pulsar los botones "Reclamar", igual que harías tú a mano.
 - La dirección de una lista de filtros que añadas tú en «Listas de otras fuentes», solo al añadirla o pulsar «Actualizar» (también al restaurar una copia o sincronizar desde un ordenador que tenga esas listas). La petición no lleva cookies ni datos sobre ti; como en cualquier descarga, esa web ve tu dirección IP.
 
 No se envía nada al desarrollador ni a terceros.
@@ -92,7 +92,7 @@ No se envía nada al desarrollador ni a terceros.
 
 ## Français
 
-Dernière mise à jour : 7 décembre 2026
+Dernière mise à jour : 9 décembre 2026
 
 BlockBull est une extension de navigateur qui bloque les publicités, les traqueurs, les bandeaux de cookies et d’autres nuisances sur les sites web, et qui te permet de masquer des éléments de page et d’écrire tes propres filtres. Sur les sites difficiles comme Twitch, il supprime aussi les publicités des streams et peut récupérer tes drops (désactivé par défaut). Il n’est ni affilié à Twitch, ni approuvé ou sponsorisé par Twitch.
 
@@ -106,7 +106,7 @@ BlockBull est une extension de navigateur qui bloque les publicités, les traque
 
 - `gql.twitch.tv` : pour demander une version sans pub du stream que tu regardes. Ces requêtes sont anonymes. Elles n’envoient ni cookies ni jeton de connexion.
 - `usher.ttvnw.net`, `*.ttvnw.net`, `*.live-video.net` : les serveurs vidéo de Twitch, pour charger cette version sans pub.
-- `www.twitch.tv/drops/inventory` : uniquement si tu actives la récupération des drops : ta page d’inventaire de drops, ouverte dans un onglet muet en arrière-plan pour appuyer sur les boutons « Claim », exactement comme tu le ferais à la main.
+- `www.twitch.tv/drops/inventory` : uniquement si tu actives la récupération des drops : ta page d’inventaire de drops, chargée de façon invisible dans l’onglet Twitch que tu regardes (sans nouvel onglet ni fenêtre) pour appuyer sur les boutons « Claim », exactement comme tu le ferais à la main.
 - L’adresse d’une liste de filtres que tu ajoutes toi-même sous « Listes d’autres sources », uniquement quand tu l’ajoutes ou que tu appuies sur « Mettre à jour » (aussi quand tu restaures une sauvegarde ou que tu synchronises depuis un ordinateur qui a de telles listes). La requête ne contient ni cookies ni données sur toi ; comme pour tout téléchargement, ce site voit ton adresse IP.
 
 Rien n’est envoyé au développeur ni à un tiers.
@@ -137,7 +137,7 @@ Rien n’est envoyé au développeur ni à un tiers.
 
 ## Deutsch
 
-Zuletzt aktualisiert: 7. Dezember 2026
+Zuletzt aktualisiert: 9. Dezember 2026
 
 BlockBull ist eine Browser-Erweiterung, die Werbung, Tracker, Cookie-Hinweise und andere Störungen auf Websites blockiert und dir erlaubt, Seitenelemente auszublenden und eigene Filter zu schreiben. Auf schwierigen Websites wie Twitch entfernt sie außerdem Stream-Werbung und kann deine Drops abholen (standardmäßig aus). Sie steht in keiner Verbindung zu Twitch und wird weder von Twitch unterstützt noch gesponsert.
 
@@ -151,7 +151,7 @@ BlockBull ist eine Browser-Erweiterung, die Werbung, Tracker, Cookie-Hinweise un
 
 - `gql.twitch.tv`: um eine werbefreie Version des Streams anzufordern, den du ansiehst. Diese Anfragen sind anonym. Sie senden keine Cookies und kein Login-Token.
 - `usher.ttvnw.net`, `*.ttvnw.net`, `*.live-video.net`: die Videoserver von Twitch, um diese werbefreie Version zu laden.
-- `www.twitch.tv/drops/inventory`: nur wenn du das Abholen von Drops einschaltest: die Seite mit deinem Drops-Inventar, in einem stummgeschalteten Hintergrund-Tab geöffnet, um die „Claim“-Schaltflächen zu drücken, genau wie du es von Hand tun würdest.
+- `www.twitch.tv/drops/inventory`: nur wenn du das Abholen von Drops einschaltest: die Seite mit deinem Drops-Inventar, unsichtbar in dem Twitch-Tab geladen, den du gerade ansiehst (ohne neuen Tab oder neues Fenster), um die „Claim“-Schaltflächen zu drücken, genau wie du es von Hand tun würdest.
 - Die Adresse einer Filterliste, die du selbst unter „Listen aus anderen Quellen“ hinzufügst, nur wenn du sie hinzufügst oder auf „Aktualisieren“ drückst (auch wenn du eine Sicherung wiederherstellst oder von einem Computer synchronisierst, der solche Listen hat). Die Anfrage enthält keine Cookies und keine Daten über dich; wie bei jedem Download sieht diese Website deine IP-Adresse.
 
 Nichts wird an den Entwickler oder an Dritte gesendet.
@@ -182,7 +182,7 @@ Nichts wird an den Entwickler oder an Dritte gesendet.
 
 ## Italiano
 
-Ultimo aggiornamento: 7 dicembre 2026
+Ultimo aggiornamento: 9 dicembre 2026
 
 BlockBull è un’estensione del browser che blocca pubblicità, tracker, avvisi sui cookie e altri elementi fastidiosi sui siti web, e ti permette di nascondere elementi delle pagine e di scrivere i tuoi filtri. Sui siti difficili come Twitch rimuove anche la pubblicità dello streaming e può riscattare i tuoi drop (disattivato per impostazione predefinita). Non è affiliata a Twitch, né approvata o sponsorizzata da Twitch.
 
@@ -196,7 +196,7 @@ BlockBull è un’estensione del browser che blocca pubblicità, tracker, avvisi
 
 - `gql.twitch.tv`: per chiedere una versione senza pubblicità dello streaming che stai guardando. Queste richieste sono anonime. Non inviano cookie né token di accesso.
 - `usher.ttvnw.net`, `*.ttvnw.net`, `*.live-video.net`: i server video di Twitch, per caricare quella versione senza pubblicità.
-- `www.twitch.tv/drops/inventory`: solo se attivi il riscatto dei drop: la pagina del tuo inventario dei drop, aperta in una scheda in background silenziata per premere i pulsanti «Riscatta» ("Claim"), esattamente come faresti a mano.
+- `www.twitch.tv/drops/inventory`: solo se attivi il riscatto dei drop: la pagina del tuo inventario dei drop, caricata in modo invisibile dentro la scheda di Twitch che stai guardando (senza nuove schede o finestre) per premere i pulsanti «Riscatta» ("Claim"), esattamente come faresti a mano.
 - L’indirizzo di una lista di filtri che aggiungi tu in «Liste da altre fonti», solo quando la aggiungi o premi «Aggiorna» (anche quando ripristini un backup o sincronizzi da un computer che ha liste di questo tipo). La richiesta non porta cookie né dati su di te; come in qualsiasi download, quel sito vede il tuo indirizzo IP.
 
 Non viene inviato nulla allo sviluppatore né a terze parti.
@@ -227,7 +227,7 @@ Non viene inviato nulla allo sviluppatore né a terze parti.
 
 ## Português (Brasil)
 
-Última atualização: 7 de dezembro de 2026
+Última atualização: 9 de dezembro de 2026
 
 O BlockBull é uma extensão de navegador que bloqueia anúncios, rastreadores, avisos de cookies e outras chatices em sites, e permite que você oculte elementos da página e escreva seus próprios filtros. Em sites difíceis como a Twitch, ele também remove os anúncios das transmissões e pode resgatar seus drops (desativado por padrão). Ele não é afiliado, endossado nem patrocinado pela Twitch.
 
@@ -241,7 +241,7 @@ O BlockBull é uma extensão de navegador que bloqueia anúncios, rastreadores, 
 
 - `gql.twitch.tv`: para pedir uma versão sem anúncios da transmissão que você está assistindo. Essas requisições são anônimas. Elas não enviam cookies nem token de login.
 - `usher.ttvnw.net`, `*.ttvnw.net`, `*.live-video.net`: os servidores de vídeo da Twitch, para carregar essa versão sem anúncios.
-- `www.twitch.tv/drops/inventory`: só se você ativar o resgate de drops: a página do seu inventário de drops, aberta em uma aba silenciada em segundo plano para apertar os botões "Resgatar", exatamente como você faria à mão.
+- `www.twitch.tv/drops/inventory`: só se você ativar o resgate de drops: a página do seu inventário de drops, carregada de forma invisível dentro da aba da Twitch que você está assistindo (sem abrir abas nem janelas) para apertar os botões "Resgatar", exatamente como você faria à mão.
 - O endereço de uma lista de filtros que você mesmo adiciona em “Listas de outras fontes”, somente quando você a adiciona ou toca em “Atualizar” (também quando você restaura um backup ou sincroniza a partir de um computador que tenha essas listas). A requisição não leva cookies nem dados sobre você; como em qualquer download, esse site vê o seu endereço IP.
 
 Nada é enviado ao desenvolvedor nem a terceiros.

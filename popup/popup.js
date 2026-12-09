@@ -25,8 +25,9 @@
   $('ver').textContent = 'v' + chrome.runtime.getManifest().version;
 
   var MESSAGES = {
-    opened: t('msgOpened'),
+    started: t('msgStarted'),
     'inventory-open': t('msgInventoryOpen'),
+    'no-twitch': t('msgNoTwitch'),
     busy: t('msgBusy'),
     off: t('msgOff'),
     error: t('msgError')

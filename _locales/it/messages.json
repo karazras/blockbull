@@ -32,11 +32,14 @@
   "msgChecking": {
     "message": "Controllo…"
   },
-  "msgOpened": {
-    "message": "Apro in background il tuo inventario dei drop…"
+  "msgStarted": {
+    "message": "Controllo dei tuoi drop nella scheda di Twitch…"
   },
   "msgInventoryOpen": {
     "message": "Il tuo inventario è già aperto: i drop si riscattano lì."
+  },
+  "msgNoTwitch": {
+    "message": "Apri (o ricarica) prima una scheda di Twitch: i drop vengono controllati lì."
   },
   "msgBusy": {
     "message": "Sto già controllando, aspetta qualche secondo."

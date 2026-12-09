@@ -69,3 +69,38 @@ test('request log: entry kinds, url cut, newest first and capped', () => {
   assert.equal(l.length, T.MAX_LOG);
   assert.equal(l[0].t, 149);
 });
+
+test('drops: channel and inventory addresses', () => {
+  for (const u of ['https://www.twitch.tv/ibai', 'https://www.twitch.tv/ibai/', 'https://www.twitch.tv/ibai/videos']) assert.equal(T.isChannelUrl(u), true, u);
+  for (const u of ['https://www.twitch.tv/', 'https://www.twitch.tv/directory/all', 'https://www.twitch.tv/Drops/inventory', 'https://www.twitch.tv/a/b/c',
+    'http://www.twitch.tv/ibai', 'https://m.twitch.tv/ibai', 'https://player.twitch.tv/?channel=ibai', 'not a url', undefined]) assert.equal(T.isChannelUrl(u), false, String(u));
+  assert.equal(T.isInventoryUrl('https://www.twitch.tv/drops/inventory'), true);
+  assert.equal(T.isInventoryUrl('https://www.twitch.tv/drops/inventory/?tsb=auto'), true);
+  for (const u of ['https://www.twitch.tv/drops/campaigns', 'https://evil.example/drops/inventory', 'http://www.twitch.tv/drops/inventory', null]) assert.equal(T.isInventoryUrl(u), false, String(u));
+});
+
+test('drops: the hidden inventory goes into a channel tab, the one playing first; other Twitch pages only from the button', () => {
+  const tabs = [
+    { id: 1, url: 'https://www.twitch.tv/directory' },
+    { id: 2, url: 'https://www.twitch.tv/a' },
+    { id: 3, url: 'https://www.twitch.tv/b', audible: true },
+    { id: 4, url: 'https://www.twitch.tv/c', discarded: true },
+    { id: 5, url: 'https://www.twitch.tv/d', active: true },
+    { url: 'https://www.twitch.tv/e' },
+    { id: 6, url: 'https://example.com/f', audible: true }
+  ];
+  assert.deepEqual(T.dropsHosts(tabs, false), { result: 'try', hosts: [3, 5, 2] });
+  assert.deepEqual(T.dropsHosts(tabs, true), { result: 'try', hosts: [3, 5, 2, 1] });
+});
+
+test('drops: nothing to do without a Twitch tab, or while your inventory is open', () => {
+  const dir = [{ id: 1, url: 'https://www.twitch.tv/directory' }];
+  assert.deepEqual(T.dropsHosts(dir, false), { result: 'not-watching', hosts: [] });
+  assert.deepEqual(T.dropsHosts([], true), { result: 'no-twitch', hosts: [] });
+  assert.deepEqual(T.dropsHosts(null, true), { result: 'no-twitch', hosts: [] });
+  assert.deepEqual(T.dropsHosts([{ id: 9, url: 'https://www.twitch.tv/a', discarded: true }], true), { result: 'no-twitch', hosts: [] });
+  const inv = { id: 2, url: 'https://www.twitch.tv/drops/inventory' };
+  assert.deepEqual(T.dropsHosts([inv, { id: 3, url: 'https://www.twitch.tv/a' }], true), { result: 'inventory-open', hosts: [] });
+  // an inventory tab the browser unloaded claims nothing
+  assert.deepEqual(T.dropsHosts([Object.assign({ discarded: true }, inv), { id: 3, url: 'https://www.twitch.tv/a' }], false), { result: 'try', hosts: [3] });
+});

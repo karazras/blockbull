@@ -1,7 +1,7 @@
 /*
  * Service worker: counters, settings, the periodic drop check and web-wide blocking.
- * While you watch a Twitch channel, every N minutes it opens the drops inventory in a muted
- * background tab; drops.js presses "Claim" there and the tab is closed again.
+ * While you watch a Twitch channel, every N minutes the drops inventory is loaded in a hidden frame inside
+ * that same tab (no new tab or window); drops.js presses "Claim" there and the frame is removed again.
  * Web-wide blocking: the browser applies the bundled rulesets (rules/*.json); this worker only
  * switches them on/off, keeps the "off on this site" rule and injects the hiding CSS for cosmetic.js.
  * "My filters" (written in the settings page or picked with the element picker) are compiled here
@@ -10,15 +10,8 @@
 importScripts('settings.js', 'web-rules.js', 'filter-compiler.js', 'site-rules.js', 'custom-lists.js', 'bg-custom-lists.js',
   'backup.js', 'sync-data.js', 'bg-sync.js', 'twitch-tools.js');
 
-var INVENTORY_URL = 'https://www.twitch.tv/drops/inventory?tsb=auto';
 var TWITCH_TABS = 'https://www.twitch.tv/*';
-var CLOSE_AFTER_MIN = 3;   // safety net if the inventory page never reports back
-var NOT_CHANNELS = new Set([
-  '', 'directory', 'drops', 'settings', 'subscriptions', 'wallet', 'inventory', 'search', 'downloads',
-  'p', 'jobs', 'turbo', 'friends', 'messages', 'payments', 'prime', 'store', 'videos', 'popout', 'moderator',
-  'u', 'login', 'signup', 'following', 'manager', 'broadcast', 'team', 'clips', 'bits', 'help', 'collections',
-  'activate', 'redeem', 'privacy', 'legal', 'creatorcamp', 'event', 'twitchcon'
-]);
+var FRAME_MAX_MS = 3 * 60 * 1000; // a hidden inventory that never reports back counts as finished after this
 
 var SITES_RULE_ID = 1;
 var MALWARE_RULE_ID = 2;     // sends page loads of malware sites to the warning page
@@ -40,18 +33,6 @@ function isTwitch(u) { return !!u && u.protocol === 'https:' && u.hostname === '
 // Twitch's player inside other sites (an iframe) runs the same ad filter
 function isTwitchPlayer(u) { return !!u && u.protocol === 'https:' && u.hostname === 'player.twitch.tv'; }
 
-function isChannel(url) {
-  var u = parse(url);
-  if (!isTwitch(u)) return false;
-  var parts = u.pathname.split('/').filter(Boolean);
-  return parts.length >= 1 && parts.length <= 2 && !NOT_CHANNELS.has(parts[0].toLowerCase());
-}
-
-function isInventory(url) {
-  var u = parse(url);
-  return isTwitch(u) && u.pathname.replace(/\/+$/, '') === '/drops/inventory';
-}
-
 async function schedule() {
   var s = await getSettings();
   await chrome.alarms.clear('drops');
@@ -64,6 +45,9 @@ async function ensureAlarm() {
   var a = await chrome.alarms.get('drops');
   if (s.drops && (!a || a.periodInMinutes !== s.intervalMin)) await schedule();
   if (!s.drops && a) await chrome.alarms.clear('drops');
+  // left by 1.7.1 and older, which opened the inventory in a background tab
+  await chrome.alarms.clear('drops-close');
+  await chrome.storage.session.remove('autoTabId');
 }
 
 // Everything that touches the counters or the auto tab runs one after another.
@@ -87,41 +71,45 @@ function bump(kind) {
   });
 }
 
-async function autoTab() {
-  var r = await chrome.storage.session.get('autoTabId');
-  if (typeof r.autoTabId !== 'number') return null;
-  try { return await chrome.tabs.get(r.autoTabId); } catch (e) {
-    await chrome.storage.session.remove('autoTabId');
-    return null;
-  }
+// The hidden inventory running now ({ tabId, at }), or null.
+async function dropsFrame() {
+  var r = await chrome.storage.session.get('dropsFrame');
+  var f = r.dropsFrame;
+  return f && typeof f.tabId === 'number' && Date.now() - f.at < FRAME_MAX_MS ? f : null;
 }
 
-// Only ever closes the tab the extension opened, and only if it is still the inventory in the background.
-async function closeAutoTab(tabId) {
-  var tab = await autoTab();
-  if (!tab || (tabId !== undefined && tabId !== tab.id)) return;
-  await chrome.storage.session.remove('autoTabId');
-  await chrome.alarms.clear('drops-close');
-  // If you switched to it, it's yours now: leave it. Otherwise close it, even if Twitch redirected it
-  // (e.g. to the login page), as long as it is still on twitch.tv.
-  if (tab.active || !isTwitch(parse(tab.url || tab.pendingUrl))) return;
-  await chrome.tabs.remove(tab.id).catch(function () { /* already closed */ });
-}
-
-// force = true from the popup button: check even if no channel is open.
+// force = true from the popup button: any Twitch page will do, not only a channel.
 async function checkDrops(force) {
   var s = await getSettings();
   if (!s.drops) return 'off';
-  if (await autoTab() !== null) return 'busy';
-  var tabs = await chrome.tabs.query({ url: TWITCH_TABS });
-  if (tabs.some(function (t) { return isInventory(t.url); })) return 'inventory-open';
-  if (!force && !tabs.some(function (t) { return isChannel(t.url); })) return 'not-watching';
-  var tab = await chrome.tabs.create({ url: INVENTORY_URL, active: false });
-  await chrome.storage.session.set({ autoTabId: tab.id });
-  chrome.tabs.update(tab.id, { muted: true }).catch(function () { /* fine */ });
-  await chrome.alarms.clear('drops-close');
-  chrome.alarms.create('drops-close', { delayInMinutes: CLOSE_AFTER_MIN });
-  return 'opened';
+  if (await dropsFrame()) return 'busy';
+  var plan = TSBTools.dropsHosts(await chrome.tabs.query({ url: TWITCH_TABS }), force);
+  if (plan.result !== 'try') return plan.result;
+  for (var i = 0; i < plan.hosts.length; i++) {
+    // drops.js in that tab adds the hidden frame; a tab opened before the extension was loaded has no drops.js
+    var r = await chrome.tabs.sendMessage(plan.hosts[i], { type: 'drops-frame' }, { frameId: 0 }).catch(function () { return null; });
+    if (r && r.ok === true) {
+      await chrome.storage.session.set({ dropsFrame: { tabId: plan.hosts[i], at: Date.now() } });
+      return 'started';
+    }
+  }
+  return force ? 'no-twitch' : 'not-watching';
+}
+
+// The inventory said it is done. In the hidden frame: take the frame out of the page. As a whole tab
+// opened by 1.7.1 or older (the browser can bring it back with "continue where you left off"): close it
+// if it is in the background.
+async function dropsDone(sender) {
+  var tabId = sender.tab.id;
+  var u = parse(sender.url);
+  if (!u || u.searchParams.get('tsb') !== 'auto') return; // only the inventory the extension loaded
+  if (sender.frameId !== 0) {
+    var f = await dropsFrame();
+    if (f && f.tabId === tabId) await chrome.storage.session.remove('dropsFrame');
+    await chrome.tabs.sendMessage(tabId, { type: 'drops-frame-remove' }, { frameId: 0 }).catch(function () { /* tab gone */ });
+    return;
+  }
+  if (!sender.tab.active) await chrome.tabs.remove(tabId).catch(function () { /* already closed */ });
 }
 
 // ---------- web-wide blocking ----------
@@ -630,7 +618,6 @@ chrome.storage.onChanged.addListener(function (changes, area) {
 
 chrome.alarms.onAlarm.addListener(function (a) {
   if (a.name === 'drops') serialQuiet(function () { return checkDrops(false); });
-  else if (a.name === 'drops-close') serialQuiet(function () { return closeAutoTab(); });
 });
 
 chrome.runtime.onMessage.addListener(function (msg, sender, sendResponse) {
@@ -659,7 +646,7 @@ chrome.runtime.onMessage.addListener(function (msg, sender, sendResponse) {
     addTwitchNote((fromTwitch ? '' : uiText('noteEmbed') + ': ') + msg.text);
     return false;
   }
-  if (msg.type === 'drops-progress' && fromTwitch && isInventory(sender.url) && Array.isArray(msg.items)) {
+  if (msg.type === 'drops-progress' && fromTwitch && TSBTools.isInventoryUrl(sender.url) && Array.isArray(msg.items)) {
     chrome.storage.local.set({ dropsProgress: { at: Date.now(), items: TSBTools.cleanDropsProgress(msg.items) } })
       .catch(function () { /* storage full: skip */ });
     return false;
@@ -676,8 +663,8 @@ chrome.runtime.onMessage.addListener(function (msg, sender, sendResponse) {
       .catch(function () { sendResponse({ ok: false }); });
     return true;
   }
-  if (msg.type === 'drops-done' && fromTwitch) {
-    serial(function () { return closeAutoTab(sender.tab.id); });
+  if (msg.type === 'drops-done' && fromTwitch && TSBTools.isInventoryUrl(sender.url)) {
+    serialQuiet(function () { return dropsDone(sender); });
     return false;
   }
   if (msg.type === 'check-now' && fromPopup) {
