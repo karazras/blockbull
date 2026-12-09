@@ -1,7 +1,8 @@
 /*
  * Small pure helpers shared by the Twitch page hook, the content scripts, the service worker and the popup:
- * the ad-break history, the drops progress read from Twitch's own inventory response and the entries of
- * the request log. No DOM, no chrome.* calls: everything here is tested in Node.
+ * the ad-break history, the drops progress read from Twitch's own inventory response, the Twitch tab that
+ * loads the drops inventory and the entries of the request log. No DOM, no chrome.* calls: everything here
+ * is tested in Node.
  */
 (function (root) {
   'use strict';
@@ -103,6 +104,52 @@
     }).filter(Boolean).slice(0, MAX_DROPS);
   }
 
+  // ---------- where the drops inventory is loaded ----------
+
+  // First part of www.twitch.tv addresses that are Twitch's own pages, not a channel.
+  var NOT_CHANNELS = [
+    '', 'directory', 'drops', 'settings', 'subscriptions', 'wallet', 'inventory', 'search', 'downloads',
+    'p', 'jobs', 'turbo', 'friends', 'messages', 'payments', 'prime', 'store', 'videos', 'popout', 'moderator',
+    'u', 'login', 'signup', 'following', 'manager', 'broadcast', 'team', 'clips', 'bits', 'help', 'collections',
+    'activate', 'redeem', 'privacy', 'legal', 'creatorcamp', 'event', 'twitchcon'
+  ];
+
+  function twitchUrl(url) {
+    var u;
+    try { u = new URL(url); } catch (e) { return null; }
+    return u.protocol === 'https:' && u.hostname === 'www.twitch.tv' ? u : null;
+  }
+
+  function isChannelUrl(url) {
+    var u = twitchUrl(url);
+    if (!u) return false;
+    var parts = u.pathname.split('/').filter(Boolean);
+    return parts.length >= 1 && parts.length <= 2 && NOT_CHANNELS.indexOf(parts[0].toLowerCase()) === -1;
+  }
+
+  function isInventoryUrl(url) {
+    var u = twitchUrl(url);
+    return !!u && u.pathname.replace(/\/+$/, '') === '/drops/inventory';
+  }
+
+  // tabs: what chrome.tabs.query gives. The inventory is loaded hidden inside one of these tabs (in this
+  // order, until one takes it): channels you watch, the one playing first; with force (the popup button)
+  // other Twitch pages too. Tabs the browser unloaded run no scripts, so they never count.
+  function dropsHosts(tabs, force) {
+    var live = (Array.isArray(tabs) ? tabs : []).filter(function (t) {
+      return t && typeof t.id === 'number' && !t.discarded && twitchUrl(t.url);
+    });
+    if (live.some(function (t) { return isInventoryUrl(t.url); })) return { result: 'inventory-open', hosts: [] };
+    function rank(t) { return t.audible ? 0 : t.active ? 1 : 2; }
+    var channels = live.filter(function (t) { return isChannelUrl(t.url); })
+      .map(function (t, i) { return { t: t, i: i }; })
+      .sort(function (a, b) { return rank(a.t) - rank(b.t) || a.i - b.i; })
+      .map(function (x) { return x.t; });
+    var hosts = channels.concat(force ? live.filter(function (t) { return channels.indexOf(t) === -1; }) : []);
+    if (!hosts.length) return { result: force ? 'no-twitch' : 'not-watching', hosts: [] };
+    return { result: 'try', hosts: hosts.map(function (t) { return t.id; }) };
+  }
+
   // ---------- request log ----------
 
   // info: what declarativeNetRequest.onRuleMatchedDebug passes. allowIds: Set of rule ids of that
@@ -128,6 +175,7 @@
     MAX_NOTES: MAX_NOTES, MAX_DROPS: MAX_DROPS, MAX_LOG: MAX_LOG,
     addNote: addNote, cleanNotes: cleanNotes,
     parseDropsProgress: parseDropsProgress, cleanDropsProgress: cleanDropsProgress,
+    isChannelUrl: isChannelUrl, isInventoryUrl: isInventoryUrl, dropsHosts: dropsHosts,
     logEntry: logEntry, pushLog: pushLog
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

@@ -141,7 +141,7 @@ Adds "Hide this element…" and "Remove this element" to the right-click menu, w
 ```
 **alarms**
 ```
-Only if the user switches drop claiming on (off by default): runs the periodic drop check (every 5–60 minutes, chosen by the user) and closes the background inventory tab if the page does not finish.
+Only if the user switches drop claiming on (off by default): runs the periodic drop check (every 5–60 minutes, chosen by the user), which loads the drops inventory in a hidden frame inside the Twitch tab the user is watching and removes it when done. No tab or window is opened.
 ```
 **Host permissions http://*/* and https://*/***
 ```

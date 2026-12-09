@@ -32,11 +32,14 @@
   "msgChecking": {
     "message": "Verificando…"
   },
-  "msgOpened": {
-    "message": "Abrindo seu inventário de drops em segundo plano…"
+  "msgStarted": {
+    "message": "Verificando seus drops dentro da aba da Twitch…"
   },
   "msgInventoryOpen": {
     "message": "Seu inventário já está aberto: os drops são resgatados lá."
+  },
+  "msgNoTwitch": {
+    "message": "Abra (ou recarregue) uma aba da Twitch primeiro: os drops são verificados nela."
   },
   "msgBusy": {
     "message": "Já está verificando, espere alguns segundos."

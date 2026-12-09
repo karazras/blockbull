@@ -26,7 +26,7 @@ An ad blocker for Brave and Chrome, in the style of uBlock Origin Lite:
 - **Also works on hard sites like Twitch.** Twitch puts its ads inside the video, so there BlockBull uses a special filter:
   - When an ad starts, it switches to another version of the same stream with no ads and the same video format.
   - If there is none, it lets Twitch's ad play and then the stream goes on. In Settings you can have it covered and muted until the break ends.
-  - It can also claim your drops by itself (off by default: switch it on in Settings), and the panel shows each campaign's progress.
+  - It can also claim your drops by itself (off by default: switch it on in Settings), without opening tabs or windows: it loads your drops page hidden inside the Twitch tab you are watching. The panel shows each campaign's progress.
   - In the panel, "Recent ad breaks" shows what BlockBull did in each ad break.
   - It keeps good quality even when the Twitch tab is in the background.
   - It presses "Start watching" on content warnings for you. It never accepts the 18+ warning for you.
@@ -97,9 +97,10 @@ To regenerate the icon and the store images from `assets/`:
 | `src/worker-core.js` | Twitch: filter inside the player, switches to the ad-free version |
 | `src/main-world.js` | Twitch: puts the filter into the player and, if chosen in Settings, covers the ads that can't be removed |
 | `src/bridge.js` | Twitch: passes the settings to the page and the counters to the extension |
-| `src/drops.js` | Twitch: presses "Claim" on the drops inventory |
+| `src/drops.js` | Twitch: presses "Claim" on the drops inventory, which it loads in a hidden frame of the Twitch tab |
+| `src/drops-frame.js` | Twitch: keeps that hidden page from taking the keyboard focus |
 | `src/twitch-page.js` | Twitch: presses "Start watching" on content warnings |
-| `src/twitch-tools.js` | Ad history, drops progress (read from the inventory response) and request log entries |
+| `src/twitch-tools.js` | Ad history, drops progress (read from the inventory response), the Twitch tab that loads the drops page and request log entries |
 | `scripts/build-rules.js` | Downloads the lists and builds `rules/` |
 | `rules/` | Generated rules (don't edit by hand) and `base.json`, which keeps Twitch out of the lists |
 | `popup/` | The extension's panel |

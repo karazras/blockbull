@@ -32,11 +32,14 @@
   "msgChecking": {
     "message": "Checking…"
   },
-  "msgOpened": {
-    "message": "Opening your drops inventory in the background…"
+  "msgStarted": {
+    "message": "Checking your drops inside the Twitch tab…"
   },
   "msgInventoryOpen": {
     "message": "Your inventory is already open: drops are claimed there."
+  },
+  "msgNoTwitch": {
+    "message": "Open (or reload) a Twitch tab first: drops are checked inside it."
   },
   "msgBusy": {
     "message": "Already checking, wait a few seconds."
