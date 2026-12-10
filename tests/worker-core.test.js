@@ -44,7 +44,8 @@ function makeScope(routes) {
 
 function tokenReply(_url, opts) {
   const { variables } = JSON.parse(opts.body);
-  return { body: JSON.stringify({ data: { streamPlaybackAccessToken: { value: `tok-${variables.playerType}`, signature: 's' } } }) };
+  const app = variables.platform && variables.platform !== 'web' ? '-' + variables.platform : '';
+  return { body: JSON.stringify({ data: { streamPlaybackAccessToken: { value: `tok-${variables.playerType}${app}`, signature: 's' } } }) };
 }
 
 const INIT = { ads: true, tabId: 'tab1', channelName: 'tsb-test' };
@@ -694,4 +695,72 @@ test('settings sent through the port turn filtering off', async () => {
   await (await scope.fetch(USHER)).text();
   const out = await (await scope.fetch('https://weaver.hls.ttvnw.net/orig-720.m3u8')).text();
   assert.equal(out, ADS);
+});
+
+// Since late November 2026 Twitch can put the ad in every web version during a break.
+function appScope(cleanName) {
+  const asked = [];
+  const made = makeScope([
+    ['https://gql.twitch.tv/gql', (url, opts) => {
+      const v = JSON.parse(opts.body).variables;
+      asked.push(v.playerType + '/' + (v.platform || 'web'));
+      return tokenReply(url, opts);
+    }],
+    ['https://usher.ttvnw.net/', (url) => {
+      const m = url.match(/tok-([a-z0-9-]+)/);
+      return { body: masterFor(m ? m[1] : 'orig') };
+    }],
+    ['https://weaver.hls.ttvnw.net/', (url) => {
+      const name = url.split('/').pop().replace('-720.m3u8', '').replace('-1080.m3u8', '');
+      return { body: cleanName(name) ? CLEAN(name) : ADS };
+    }]
+  ]);
+  return Object.assign(made, { asked });
+}
+
+test('every web version has the ad: the Android, iOS and PS4 versions are asked as a second try', async () => {
+  const { scope, asked, notes } = appScope((name) => name === 'site-ps4');
+  workerMain(INIT, H, scope);
+  await (await scope.fetch(USHER)).text();
+  const out = await (await scope.fetch('https://weaver.hls.ttvnw.net/orig-720.m3u8')).text();
+  assert.match(out, /site-ps4\.ts/);
+  assert.equal(H.hasAd(out), false);
+  const web = asked.filter((a) => a.endsWith('/web'));
+  assert.equal(web.length, 6, 'the six web versions first: ' + asked.join(','));
+  assert.ok(asked.indexOf('site/ps4') > asked.lastIndexOf(web[web.length - 1]), 'apps only after the web ones: ' + asked.join(','));
+  for (const a of ['site/android', 'site/ios', 'site/ps4']) assert.ok(asked.includes(a), a + ' asked: ' + asked.join(','));
+  assert.ok(notes.some((n) => /ad replaced with the site-ps4 version/.test(n)), notes.join(' | '));
+});
+
+test('the app versions are not asked when a web version is clean', async () => {
+  const { scope, asked } = appScope((name) => name === 'embed');
+  workerMain(INIT, H, scope);
+  await (await scope.fetch(USHER)).text();
+  const out = await (await scope.fetch('https://weaver.hls.ttvnw.net/orig-720.m3u8')).text();
+  assert.match(out, /embed\.ts/);
+  assert.deepEqual(asked.filter((a) => !a.endsWith('/web')), []);
+});
+
+test('the version that worked is tried first next time, also an app one', async () => {
+  const { scope, asked } = appScope((name) => name === 'site-android');
+  const hook = workerMain(INIT, H, scope);
+  await (await scope.fetch(USHER)).text();
+  const url = 'https://weaver.hls.ttvnw.net/orig-720.m3u8';
+  await (await scope.fetch(url)).text();
+  assert.equal(hook.channels.get('somechannel').lastType, 'site-android');
+  asked.length = 0;
+  hook.channels.get('somechannel').pending.clear();
+  const out = await (await scope.fetch(url)).text();
+  assert.match(out, /site-android\.ts/);
+  assert.deepEqual(asked, [], 'its list is still fresh: no new token needed');
+});
+
+test('when even the app versions have the ad, the page is told to cover the player', async () => {
+  const { scope, posted, notes } = appScope(() => false);
+  workerMain(INIT, H, scope);
+  await (await scope.fetch(USHER)).text();
+  const out = await (await scope.fetch('https://weaver.hls.ttvnw.net/orig-720.m3u8')).text();
+  assert.equal(out, ADS);
+  assert.ok(posted.some((p) => p.type === 'cover' && p.on));
+  assert.ok(notes.some((n) => /site-ps4: has an ad too/.test(n)), 'the note names the app versions too');
 });
