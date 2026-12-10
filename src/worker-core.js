@@ -3,7 +3,8 @@
  * It wraps the worker's fetch so every media playlist is checked for ads before the player sees it.
  * Method taken from Twitch Soberano (Android):
  *   1. When a playlist has the "stitched" ad marker, ask Twitch for a new playback token with other
- *      player types (popout, embed, autoplay...), all at once, which often come without ads.
+ *      player types (popout, embed, autoplay...), all at once, which often come without ads. If every one
+ *      has the ad too, ask again as Twitch's PS4, Android and iOS apps.
  *   2. Serve that ad-free playlist (same quality when possible) instead of the original. While the search
  *      is still running, the ad segments are held back (the video waits a moment instead of showing the ad).
  *   3. If every backup also has ads, let Twitch's own playlist through and tell the page (which shows the ad,
@@ -24,6 +25,10 @@
     // token each, also the type already playing: on some channels only embed/site carry the 1440p HEVC
     // rendition, and a new token of the same type usually comes without the ad.
     var BACKUP_TYPES = ['popout', 'embed', 'site', 'autoplay', 'picture-by-picture', 'thunderdome'];
+    // Second try, only when every type above has the ad (Twitch does that in some breaks since late November
+    // 2026): the same stream as Twitch's PS4, Android and iOS apps get it. Same qualities and video formats.
+    var APP_TYPES = ['site-ps4', 'site-android', 'site-ios'];
+    var APP_RE = /^(site)-(ps4|android|ios)$/;
     var PRIMARY_WAIT_MS = 3000;          // max extra wait at stream start to get the "embed" version
     var BACKUP_TTL_MS = 4 * 60 * 1000;   // reuse a backup master playlist for a few minutes
     var RETRY_AFTER_FAIL_MS = 3 * 1000;  // if every backup had ads, look again after this...
@@ -37,8 +42,8 @@
     var SWITCH_WAIT_MS = 10000;          // after asking the page for another quality, hold the ad this long
     var VIDEO_HOST_RE = /(^|\.)(ttvnw\.net|live-video\.net)$/;
     var LOGIN_RE = /^[a-z0-9_]{1,25}$/;
-    var QUERY = 'query PlaybackAccessToken_Template($login: String!, $playerType: String!) {' +
-      ' streamPlaybackAccessToken(channelName: $login, params: {platform: "web", playerBackend: "mediaplayer",' +
+    var QUERY = 'query PlaybackAccessToken_Template($login: String!, $playerType: String!, $platform: String!) {' +
+      ' streamPlaybackAccessToken(channelName: $login, params: {platform: $platform, playerBackend: "mediaplayer",' +
       ' playerType: $playerType}) { value signature __typename } }';
 
     if (!scope || typeof scope.fetch !== 'function' || scope.__tsbWorkerHooked) return null;
@@ -200,7 +205,14 @@
       while (media.size > MEDIA_MAX) media.delete(media.keys().next().value);
     }
 
-    async function getToken(login, playerType) {
+    // "site-ps4" -> player type "site" as the PS4 app; any other name is a player type of the website.
+    function tokenParams(name) {
+      var m = APP_RE.exec(name);
+      return m ? { playerType: m[1], platform: m[2] } : { playerType: name, platform: 'web' };
+    }
+
+    async function getToken(login, name) {
+      var p = tokenParams(name);
       var r = await timedFetch(GQL_URL, {
         method: 'POST',
         credentials: 'omit',
@@ -208,7 +220,7 @@
         body: JSON.stringify({
           operationName: 'PlaybackAccessToken_Template',
           query: QUERY,
-          variables: { login: login, playerType: playerType }
+          variables: { login: login, playerType: p.playerType, platform: p.platform }
         })
       });
       if (!r.ok) return null;
@@ -273,6 +285,7 @@
     // Waits for the types in rank order: the best clean one wins; a clean lower-ranked one is taken if the
     // better ones are still busy PREFER_WAIT_MS later. Resolves {type, text} or null when all failed.
     function bestInOrder(types, tasks) {
+      if (!tasks.length) return Promise.resolve(null);
       return new Promise(function (resolve) {
         var results = tasks.map(function () { return undefined; });
         var timer = null, finished = false;
@@ -303,10 +316,13 @@
         var t = await tryType(login, ch, variant, ch.lastType, why);
         if (t) found = { type: ch.lastType, text: t };
       }
-      if (!found) {
-        var types = BACKUP_TYPES.filter(function (x) { return !(last && x === ch.lastType); });
-        found = await bestInOrder(types, types.map(function (x) { return tryType(login, ch, variant, x, why); }));
+      function round(list) {
+        var types = list.filter(function (x) { return !(last && x === ch.lastType); });
+        return bestInOrder(types, types.map(function (x) { return tryType(login, ch, variant, x, why); }));
       }
+      if (!found) found = await round(BACKUP_TYPES);
+      // The app versions only when Twitch answered and the website ones had the ad (not when it is unreachable).
+      if (!found && why.some(function (w) { return / has an ad too$/.test(w); })) found = await round(APP_TYPES);
       if (found) {
         ch.lastType = found.type;
         ch.failAt.delete(key);
