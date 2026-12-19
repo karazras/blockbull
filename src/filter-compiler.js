@@ -695,6 +695,7 @@
     ['trusted-replace-fetch-response', 'trusted-rpfr'],
     ['trusted-replace-xhr-response'],
     ['trusted-prevent-dom-bypass'],
+    ['trusted-edit-inbound-object'],
     ['remove-node-text', 'rmnt'],
     ['replace-node-text', 'rpnt'],
     ['remove-attr', 'ra'],
@@ -704,13 +705,18 @@
     ['set-session-storage-item']
   ].forEach((names) => names.forEach((n) => { SCRIPTLETS[n] = names[0]; }));
   // They rewrite what a site's server sends: only uBlock Origin's own lists may use them (as in uBlock).
-  const TRUSTED = new Set(['trusted-replace-fetch-response', 'trusted-replace-xhr-response', 'trusted-prevent-dom-bypass']);
+  const TRUSTED = new Set(['trusted-replace-fetch-response', 'trusted-replace-xhr-response', 'trusted-prevent-dom-bypass',
+    'trusted-edit-inbound-object']);
+  // Longest filter and longest argument. uBlock's own lists have a few long ones (YouTube's is about 4,500).
+  const SCRIPTLET_MAX = { line: 4000, arg: 1000 };
+  const SCRIPTLET_MAX_TRUSTED = { line: 12000, arg: 10000 };
 
   // "+js(name, a\, b, 'c, d')" -> [canonical name, "a, b", "c, d"]; null when unknown or malformed
   // (and for the trusted ones unless opts.trusted).
   function parseScriptlet(raw, opts) {
     const s = String(raw || '').trim();
-    if (!s.startsWith('+js(') || s.charAt(s.length - 1) !== ')' || s.length > 4000) return null;
+    const max = opts && opts.trusted ? SCRIPTLET_MAX_TRUSTED : SCRIPTLET_MAX;
+    if (!s.startsWith('+js(') || s.charAt(s.length - 1) !== ')' || s.length > max.line) return null;
     const body = s.slice(4, -1);
     const args = [];
     let cur = '';
@@ -736,7 +742,7 @@
       joined.push((q === '"' || q === "'") && a.length > 1 && a.charAt(a.length - 1) === q ? a.slice(1, -1) : a);
     }
     const name = SCRIPTLETS[(joined[0] || '').replace(/\.js$/, '')];
-    if (!name || joined.length > 10 || joined.some((a) => a.length > 1000)) return null;
+    if (!name || joined.length > 10 || joined.some((a) => a.length > max.arg)) return null;
     if (TRUSTED.has(name) && !(opts && opts.trusted)) return null;
     return [name].concat(joined.slice(1));
   }

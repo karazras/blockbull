@@ -39,6 +39,8 @@ const LISTS = [
   { id: 'ublock-badware', ruleset: 'ublock', url: UBO + 'badware.txt', ...UBO_BY },
   { id: 'ublock-quick-fixes', ruleset: 'ublock', url: UBO + 'quick-fixes.txt', ...UBO_BY },
   { id: 'ublock-unbreak', ruleset: 'ublock', url: UBO + 'unbreak.txt', ...UBO_BY },
+  { id: 'blockbull-youtube', ruleset: 'ublock', local: 'filters/blockbull-youtube.txt',
+    license: 'GPLv3', by: 'BlockBull, based on uBlock Origin filters' },
   { id: 'adguard-url', ruleset: 'urlclean', url: 'https://filters.adtidy.org/extension/ublock/filters/17.txt',
     license: 'GPLv3', by: 'AdGuard (https://github.com/AdguardTeam/AdguardFilters)' },
   { id: 'blockbull-clean-links', ruleset: 'urlclean', local: 'filters/blockbull-clean-links.txt',

@@ -114,3 +114,134 @@ test('filter compiler: response-changing scriptlets only from uBlock\'s own list
   assert.equal(F.compileScriptlets(text).calls.length, 1);
   assert.equal(F.compileScriptlets(text, { trusted: true }).calls.length, 2);
 });
+
+// ---------- YouTube's "ad blockers violate..." wall ----------
+
+// A page with inline scripts: those already there, plus page.add() for the ones the parser brings later.
+function pageWithScripts(texts, trustedTypes) {
+  const mk = (t) => {
+    let text = t;
+    return { nodeType: 1, localName: 'script', nodeName: 'SCRIPT', firstElementChild: null,
+      get textContent() { return text; },
+      set textContent(v) {
+        if (trustedTypes && !(v && typeof v.trusted === 'string')) throw new TypeError('This document requires TrustedScript');
+        text = trustedTypes ? v.trusted : String(v);
+      } };
+  };
+  const list = texts.map(mk);
+  const watchers = [];
+  globalThis.document = { readyState: 'loading', addEventListener() {},
+    documentElement: { nodeType: 1, localName: 'html', nodeName: 'HTML', firstElementChild: list[0] || null, getElementsByTagName: () => list } };
+  globalThis.MutationObserver = class { constructor(cb) { this.cb = cb; } observe() { watchers.push(this.cb); } disconnect() { const i = watchers.indexOf(this.cb); if (i !== -1) watchers.splice(i, 1); } };
+  if (trustedTypes) globalThis.trustedTypes = { createPolicy: (_n, r) => ({ createScript: (x) => ({ trusted: r.createScript(x) }) }) }; else delete globalThis.trustedTypes;
+  return { list, add(t) { const n = mk(t); list.push(n); watchers.slice().forEach((w) => w([{ addedNodes: [n] }])); return n; } };
+}
+
+test('scriptlets: replace-node-text keeps $1, and follows condition, excludes and sedCount', () => {
+  let page = pageWithScripts(['go(); var a = 1;']);
+  let lib = freshPage('');
+  lib['replace-node-text']('script', '/(var a)/', 'first();$1');
+  assert.equal(page.list[0].textContent, 'go(); first();var a = 1;');
+
+  page = pageWithScripts(['start(); // other', 'start(); // wanted done', 'start(); // wanted']);
+  lib = freshPage('');
+  lib['replace-node-text']('script', 'start()', 'mine();start()', 'sedCount', '1', 'excludes', 'done', 'condition', '/wanted|needed/');
+  assert.deepEqual(page.list.map((n) => n.textContent), ['start(); // other', 'start(); // wanted done', 'mine();start(); // wanted']);
+  assert.equal(page.add('start(); // wanted again').textContent, 'start(); // wanted again', 'only sedCount times');
+});
+
+test('scriptlets: replace-node-text: "^" is the start of any line, as in uBlock', () => {
+  const page = pageWithScripts(['\nif (window.ytcsi) {}']);
+  freshPage('')['replace-node-text']('script', '/^if \\(window\\.ytcsi/', 'x();$&');
+  assert.equal(page.list[0].textContent, '\nx();if (window.ytcsi) {}');
+});
+
+test('scriptlets: page scripts can be changed on sites that only take "trusted" scripts (YouTube)', () => {
+  const page = pageWithScripts([], true);
+  const lib = freshPage('');
+  lib['replace-node-text']('script', 'serverContract()', 'mine();serverContract()');
+  lib['remove-node-text']('script', 'window,"fetch"');
+  assert.equal(page.add('serverContract()').textContent, 'mine();serverContract()');
+  assert.equal(page.add('x(window,"fetch")').textContent, '');
+});
+
+const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64; channel) AppleWebKit/537.36';
+function inbound(queries) {
+  pageWithScripts([]);
+  const real = JSON.stringify;
+  const lib = freshPage('');
+  for (const q of queries) lib['trusted-edit-inbound-object']('JSON.stringify', '0', q);
+  return { run: (o) => JSON.parse(JSON.stringify(o)), restore: () => { JSON.stringify = real; } };
+}
+
+test('scriptlets: trusted-edit-inbound-object changes the request YouTube builds, and only that one', () => {
+  const p = inbound([
+    '[?.attestationRequest][?.context.client.userAgent*="channel"].context.client[?.clientName=="WEB"]+={"clientScreen":"CHANNEL"}',
+    '[?.attestationRequest][?.context.client.userAgent*="oaeb"]+={"params":"oAEBogYBLg"}',
+    '[?.attestationRequest][?.context.client.userAgent=/channel|oaeb|eafg|yaf4/].playbackContext.contentPlaybackContext.referer=repl({"regex":"(?:#reloadxhr)?$","replacement":"#reloadxhr"})'
+  ]);
+  try {
+    const req = { context: { client: { clientName: 'WEB', userAgent: UA } }, attestationRequest: { a: 1 },
+      playbackContext: { contentPlaybackContext: { referer: 'https://www.youtube.com/watch?v=x' } } };
+    const copy = structuredClone(req);
+    const out = p.run(req);
+    assert.equal(out.context.client.clientScreen, 'CHANNEL');
+    assert.equal(out.params, undefined, 'the "oaeb" filter does not match this browser name');
+    assert.equal(out.playbackContext.contentPlaybackContext.referer, 'https://www.youtube.com/watch?v=x#reloadxhr');
+    assert.deepEqual(req, copy, "the page's own object stays as it was");
+    assert.equal(p.run(out).playbackContext.contentPlaybackContext.referer, 'https://www.youtube.com/watch?v=x#reloadxhr', 'twice adds it once');
+
+    const noAttestation = { context: { client: { clientName: 'WEB', userAgent: UA } } };
+    assert.deepEqual(p.run(noAttestation), noAttestation);
+    const tv = structuredClone(copy); tv.context.client.clientName = 'TV';
+    assert.equal(p.run(tv).context.client.clientScreen, undefined);
+    for (const x of [null, 5, 'a', [1, { b: 2 }], { attestationRequest: null }]) assert.deepEqual(p.run(x), x);
+  } finally { p.restore(); }
+});
+
+test('scriptlets: trusted-edit-inbound-object: removing, "..", "[*]", "!" and bad queries', () => {
+  const cases = [
+    ['..ads', { a: { ads: 1, b: [{ ads: 2, c: 3 }] } }, { a: { b: [{ c: 3 }] } }],
+    ['.list[*].ad', { list: [{ ad: 1, x: 1 }, { x: 2 }] }, { list: [{ x: 1 }, { x: 2 }] }],
+    ['.list[?.ad]', { list: [{ ad: 1 }, { x: 2 }, { ad: 3 }] }, { list: [{ x: 2 }] }],
+    ['[?!.keep].x', { x: 1, y: 2 }, { y: 2 }],
+    ['[?!.keep].x', { x: 1, keep: 2 }, { x: 1, keep: 2 }],
+    ['.a.b="z"', { a: { b: 1 } }, { a: { b: 'z' } }]
+  ];
+  for (const [q, before, after] of cases) {
+    const p = inbound([q]);
+    try { assert.deepEqual(p.run(before), after, q); } finally { p.restore(); }
+  }
+  for (const q of ['', '.a[', '[?.a', '.a=call(["${obj}","x"])', '.a={bad', '.a+=1', '.__proto__.x=1']) {
+    const p = inbound([q]);
+    try { assert.deepEqual(p.run({ a: 1 }), { a: 1 }, 'ignored: ' + q); assert.equal({}.x, undefined); } finally { p.restore(); }
+  }
+});
+
+test('scriptlets: trusted-edit-inbound-object on Object.keys does not call itself', () => {
+  pageWithScripts([]);
+  const real = Object.keys;
+  let calls = 0;
+  Object.keys = function (o) { calls++; return real(o); };
+  const lib = freshPage('');
+  lib['trusted-edit-inbound-object']('Object.keys', '0', '[?.context.bidRequestId].*');
+  try {
+    calls = 0;
+    const bid = Object.keys({ context: { bidRequestId: 1 }, price: 2 }), other = Object.keys({ a: 1, b: 2 });
+    const used = calls;
+    Object.keys = real;
+    assert.deepEqual([bid, other], [[], ['a', 'b']]);
+    assert.ok(used < 10, used + ' calls');
+  } finally { Object.keys = real; }
+});
+
+test('filter compiler: the long YouTube script and its request filters are kept, from uBlock\'s own lists only', () => {
+  const long = 'www.youtube.com##+js(rpnt, script, /(serverContract)/, (()=>{' + 'a'.repeat(3400) + '})();$1, sedCount, 1, condition, serverContract)';
+  const edit = 'www.youtube.com##+js(trusted-edit-inbound-object, JSON.stringify, 0, [?.a][?.b=/x|y/].c=repl({"regex":"(?:#r)?$"\\,"replacement":"#r"}))';
+  const on = F.compileScriptlets(long + '\n' + edit, { trusted: true });
+  assert.equal(on.calls.length, 2);
+  assert.equal(on.calls[0][0], 'replace-node-text');
+  assert.deepEqual(on.calls[0].slice(4), ['sedCount', '1', 'condition', 'serverContract']);
+  assert.deepEqual(on.calls[1], ['trusted-edit-inbound-object', 'JSON.stringify', '0', '[?.a][?.b=/x|y/].c=repl({"regex":"(?:#r)?$","replacement":"#r"})']);
+  assert.equal(F.compileScriptlets(long + '\n' + edit).calls.length, 0);
+});

@@ -14,6 +14,7 @@ function bbScriptletLib() {
   var doc = document;
   var ObjectDefine = Object.defineProperty;
   var ObjectGetDesc = Object.getOwnPropertyDescriptor;
+  var ObjectKeys = Object.keys;
   var ReflectApply = Reflect.apply;
   var FnToString = Function.prototype.toString;
   var origSetTimeout = win.setTimeout;
@@ -607,21 +608,249 @@ function bbScriptletLib() {
     if (doc.documentElement) start(); else doc.addEventListener('readystatechange', start, { once: true });
   }
 
-  function removeNodeText(nodeName, text) {
-    var n = needle(text);
-    textNodes(nodeName, function (node) { if (n.test(node.textContent)) node.textContent = ''; });
+  // YouTube and others only take "trusted" text for their scripts; ours comes from the bundled lists.
+  var scriptPolicy;
+  function setNodeText(node, text) {
+    if (String(node.nodeName).toUpperCase() !== 'SCRIPT' || !win.trustedTypes) { node.textContent = text; return; }
+    if (scriptPolicy === undefined) {
+      try { scriptPolicy = win.trustedTypes.createPolicy(MARK, { createScript: function (x) { return x; } }); } catch (e) { scriptPolicy = null; }
+    }
+    try { node.textContent = scriptPolicy ? scriptPolicy.createScript(text) : text; } catch (e) { /* the page does not allow it */ }
   }
 
+  function removeNodeText(nodeName, text) {
+    var n = needle(text);
+    textNodes(nodeName, function (node) { if (n.test(node.textContent)) setNodeText(node, ''); });
+  }
+
+  // replace-node-text (node name, pattern, replacement with $1..., then pairs: "condition" / "includes" and
+  // "excludes" = text or /regex/ the node must (not) have, "sedCount" = how many nodes to change at most)
   function replaceNodeText(nodeName, pattern, replacement) {
     if (!pattern) return;
-    var m = /^\/(.+)\/([gimsu]*)$/.exec(pattern);
-    var re;
-    try { re = m ? new RegExp(m[1], m[2].indexOf('g') === -1 ? m[2] + 'g' : m[2]) : new RegExp(escapeRe(pattern), 'g'); } catch (e) { return; }
+    function regex(x) {
+      var m = /^\/(.+)\/([gimsu]*)$/.exec(x);
+      return m ? new RegExp(m[1], m[2] || 'gms') : new RegExp(escapeRe(x), 'gms');
+    }
+    function has(r, t) { r.lastIndex = 0; return r.test(t); }
+    var opts = {};
+    for (var i = 3; i + 1 < arguments.length; i += 2) opts[arguments[i]] = String(arguments[i + 1]);
+    var re, yes, no;
+    try {
+      re = regex(pattern);
+      yes = opts.condition || opts.includes ? regex(opts.condition || opts.includes) : null;
+      no = opts.excludes ? regex(opts.excludes) : null;
+    } catch (e) { return; }
     var rep = String(replacement === undefined ? '' : replacement);
+    var left = opts.sedCount > 0 ? Number(opts.sedCount) : Infinity;
     textNodes(nodeName, function (node) {
+      if (left <= 0) return;
       var t = node.textContent;
+      if (yes && !has(yes, t) || no && has(no, t) || !has(re, t)) return;
       re.lastIndex = 0;
-      if (re.test(t)) { re.lastIndex = 0; node.textContent = t.replace(re, function () { return rep; }); }
+      left--;
+      setNodeText(node, t.replace(re, rep));
+    });
+  }
+
+  // ---------- changing an object the page hands to one of its functions ----------
+
+  // Compiles a query on a JSON-like object ("JSONPath", in the form uBlock's lists write it) and returns
+  // { test(obj), edit(obj) }, or null when it is not understood. What is supported:
+  //   .name  ..name (any depth)  .*  [*]  [0]  ["name"]
+  //   [?.a.b] only if it has a.b; [?!.a] only if it has no a; with == != ^= $= *= "text" or =/regex/
+  //   and at the end: nothing = remove, ="value" (JSON) = set, +={...} = add these keys,
+  //   =repl({"regex": "...", "flags": "", "replacement": "..."}) = change the text
+  // Everything is data: nothing in a query can call a function.
+  function objectQuery(query) {
+    var q = String(query || '');
+    var UNSAFE = /^(__proto__|constructor|prototype)$/;
+    var BAD = {};
+    function fail() { throw BAD; }
+
+    // text up to the closing character, with "\x" standing for that character
+    function until(ch, i) {
+      var out = '';
+      for (; i < q.length; i++) {
+        if (q.charAt(i) === '\\' && q.charAt(i + 1) === ch) { out += ch; i++; continue; }
+        if (q.charAt(i) === ch) return { s: out, i: i + 1 };
+        out += q.charAt(i);
+      }
+      return fail();
+    }
+    function name(i) {
+      var m = /^(?:[A-Za-z_$][\w$]*|\*)/.exec(q.slice(i));
+      if (!m || UNSAFE.test(m[0])) fail();
+      return { k: m[0], i: i + m[0].length };
+    }
+    function path(i, inFilter) {
+      var steps = [];
+      if (q.charAt(i) === '$') i++;
+      for (;;) {
+        var deep = false, r;
+        if (q.charAt(i) === '.') {
+          deep = q.charAt(i + 1) === '.';
+          i += deep ? 2 : 1;
+          if (q.charAt(i) !== '[') { r = name(i); steps.push({ deep: deep, k: r.k }); i = r.i; continue; }
+          if (!deep) fail();
+        }
+        if (q.charAt(i) !== '[') { if (deep) fail(); break; }
+        i++;
+        if (q.charAt(i) === '?') {
+          var not = q.charAt(i + 1) === '!';
+          r = path(i + (not ? 2 : 1), true);
+          if (!r.steps.length) fail();
+          steps.push({ deep: deep, filter: r.steps, not: not, test: r.test });
+          i = r.i;
+        } else if (/["']/.test(q.charAt(i))) {
+          r = until(q.charAt(i), i + 1);
+          if (UNSAFE.test(r.s)) fail();
+          steps.push({ deep: deep, k: r.s, exact: true });
+          i = r.i;
+        } else {
+          var n = /^\d+/.exec(q.slice(i));
+          r = n ? { k: n[0], i: i + n[0].length } : name(i);
+          steps.push({ deep: deep, k: r.k });
+          i = r.i;
+        }
+        if (q.charAt(i) !== ']') fail();
+        i++;
+      }
+      var test = null;
+      if (inFilter && q.charAt(i) !== ']') {
+        if (q.slice(i, i + 2) === '=/') {
+          var x = until('/', i + 2);
+          var fl = /^i?/.exec(q.slice(x.i))[0];
+          var re = new RegExp(x.s, fl);
+          test = function (v) { return re.test(String(v)); };
+          i = x.i + fl.length;
+        } else {
+          var m = /^\s*([!=^$*]=)\s*("(?:[^"\\]|\\.)*"|[^\]]+)/.exec(q.slice(i));
+          if (!m) fail();
+          var want = JSONParse(m[2]);
+          test = {
+            '==': function (v) { return v === want; },
+            '!=': function (v) { return v !== want; },
+            '^=': function (v) { return String(v).indexOf(want) === 0; },
+            '$=': function (v) { return String(v).slice(-String(want).length) === String(want); },
+            '*=': function (v) { return String(v).indexOf(want) !== -1; }
+          }[m[1]];
+          i += m[0].length;
+        }
+      }
+      return { steps: steps, i: i, test: test };
+    }
+
+    function isObj(v) { return typeof v === 'object' && v !== null; }
+    function hasKey(o, k) { return isObj(o) && Object.prototype.hasOwnProperty.call(o, k); }
+    function children(v) { return isObj(v) ? ObjectKeys(v).map(function (k) { return { o: v, k: k }; }) : []; }
+    function below(v) { // every { owner, key } at any depth
+      var out = [], todo = [v], seen = new Set();
+      while (todo.length) {
+        var x = todo.pop();
+        if (!isObj(x) || seen.has(x)) continue;
+        seen.add(x);
+        children(x).forEach(function (r) { out.push(r); todo.push(r.o[r.k]); });
+      }
+      return out;
+    }
+    function passes(ref, step) {
+      var last = step.filter[step.filter.length - 1];
+      var owners = walk([ref], step.filter.slice(0, -1));
+      if (step.not) { // the owner is there, but not with that key (or that value)
+        return owners.some(function (r) {
+          var v = r.o[r.k];
+          return isObj(v) && !(hasKey(v, last.k) && (!step.test || step.test(v[last.k])));
+        });
+      }
+      return walk(owners, [last]).some(function (r) { return !step.test || step.test(r.o[r.k]); });
+    }
+    function walk(refs, steps) {
+      for (var n = 0; n < steps.length && refs.length; n++) {
+        var step = steps[n], next = [];
+        refs.forEach(function (ref) {
+          var v = ref.o[ref.k];
+          if (step.filter) {
+            var list = step.deep ? below(v) : Array.isArray(v) ? children(v) : isObj(v) ? [ref] : [];
+            list.forEach(function (r) { if (passes(r, step)) next.push(r); });
+            return;
+          }
+          (step.deep ? [v].concat(below(v).map(function (r) { return r.o[r.k]; })) : [v]).forEach(function (o) {
+            if (step.k === '*' && !step.exact) next.push.apply(next, children(o));
+            else if (hasKey(o, step.k)) next.push({ o: o, k: step.k });
+          });
+        });
+        refs = next;
+      }
+      return refs;
+    }
+
+    var steps, change;
+    try {
+      var p = path(0, false);
+      steps = p.steps;
+      if (!steps.length) return null;
+      var tail = q.slice(p.i), m, val;
+      if (tail === '') change = null;
+      else if ((m = /^=repl\((.+)\)$/.exec(tail))) {
+        val = JSONParse(m[1]);
+        var re = new RegExp(val.regex !== undefined ? val.regex : escapeRe(String(val.pattern)), val.flags || '');
+        var text = String(val.replacement === undefined ? '' : val.replacement);
+        change = function (o, k) { if (typeof o[k] === 'string') o[k] = o[k].replace(re, text); };
+      } else if (tail.slice(0, 2) === '+=') {
+        val = JSONParse(tail.slice(2));
+        if (!isObj(val) || Array.isArray(val) || ObjectKeys(val).some(function (k) { return UNSAFE.test(k); })) return null;
+        change = function (o, k) { if (isObj(o[k]) && !Array.isArray(o[k])) Object.assign(o[k], JSONParse(JSONStringify(val))); };
+      } else if (tail.charAt(0) === '=') {
+        val = JSONParse(tail.slice(1));
+        change = function (o, k) { o[k] = isObj(val) ? JSONParse(JSONStringify(val)) : val; };
+      } else return null;
+    } catch (e) { return null; }
+
+    return {
+      test: function (obj) { return walk([{ o: { $: obj }, k: '$' }], steps).length > 0; },
+      edit: function (obj) {
+        walk([{ o: { $: obj }, k: '$' }], steps).reverse().forEach(function (r) { // last ones first: positions stay right
+          if (change) change(r.o, r.k);
+          else if (Array.isArray(r.o)) r.o.splice(Number(r.k), 1);
+          else delete r.o[r.k];
+        });
+      }
+    };
+  }
+
+  // trusted-edit-inbound-object (JSON.stringify, 0, query): the function gets a changed copy of that argument
+  // when the query finds something in it; the page's own object is never touched.
+  // Several calls on the same function share one wrapper (JSON.stringify runs thousands of times a minute).
+  var inboundEdits = {};
+  function editInboundObject(chain, argPos, query) {
+    chain = String(chain || '');
+    var pos = parseInt(argPos, 10);
+    var jq = objectQuery(query);
+    if (!jq || !(pos >= 0) || !/^[A-Za-z_$][\w$]*(\.[A-Za-z_$][\w$]*)*$/.test(chain)) return;
+    var id = chain + ' ' + pos;
+    if (inboundEdits[id]) { inboundEdits[id].push(jq); return; }
+    var parts = chain.split('.');
+    var prop = parts.pop();
+    var owner = win;
+    for (var i = 0; i < parts.length; i++) { owner = owner && owner[parts[i]]; }
+    if (!owner || typeof owner[prop] !== 'function') return;
+    var edits = inboundEdits[id] = [jq];
+    owner[prop] = new Proxy(owner[prop], {
+      apply: function (target, self, args) {
+        var arg = args[pos];
+        if (typeof arg === 'object' && arg !== null) {
+          try {
+            var copy = null;
+            for (var n = 0; n < edits.length; n++) {
+              if (!edits[n].test(copy || arg)) continue;
+              if (!copy) copy = win.structuredClone(arg);
+              edits[n].edit(copy);
+            }
+            if (copy) args[pos] = copy;
+          } catch (e) { /* can't be copied: goes as it was */ }
+        }
+        return ReflectApply(target, self, args);
+      }
     });
   }
 
@@ -693,6 +922,7 @@ function bbScriptletLib() {
     'trusted-replace-fetch-response': replaceFetchResponse,
     'trusted-replace-xhr-response': replaceXhrResponse,
     'trusted-prevent-dom-bypass': preventDomBypass,
+    'trusted-edit-inbound-object': editInboundObject,
     'remove-node-text': removeNodeText,
     'replace-node-text': replaceNodeText,
     'remove-attr': removeAttr,
