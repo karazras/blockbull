@@ -1,5 +1,5 @@
 ! Title: BlockBull YouTube
-! Version: 2026.12.19
+! Version: 2026.12.20
 ! License: GPLv3
 ! YouTube's "Ad blockers violate YouTube's Terms of Service" screen. uBlock's filters (quick-fixes list) ask for the
 ! video again when it shows up, but the screen can stay in front of a video that is already running.
@@ -7,3 +7,15 @@
 ! Based on filters uBlock Origin used for the same thing (uAssets, quick-fixes.txt).
 www.youtube.com##ytd-watch-flexy[player-unavailable]:has(#error-screen a[href*="support.google.com/youtube/answer/3037019"]):has(#movie_player:is(.playing-mode, .paused-mode, .buffering-mode)) #error-screen
 www.youtube.com##ytd-watch-flexy[player-unavailable]:has(#error-screen a[href*="support.google.com/youtube/answer/3037019"]):has(#movie_player:is(.playing-mode, .paused-mode, .buffering-mode)) :is(#player-container-outer, #cinematics-container, #ytd-player > #container):style(visibility: visible !important;)
+! The same notice also comes as a window over the page (enforcementMessageViewModel). It arrives with the video's data
+! and YouTube stops the video while it is open. The first three take it out of that data; the last one
+! takes it off YouTube's list of windows it may open, in case it comes some other way.
+www.youtube.com##+js(json-prune-fetch-response, auxiliaryUi.messageRenderers.enforcementMessageViewModel playerResponse.auxiliaryUi.messageRenderers.enforcementMessageViewModel [].playerResponse.auxiliaryUi.messageRenderers.enforcementMessageViewModel, , propsToMatch, /\/(player|get_watch)(\?|$)/)
+www.youtube.com##+js(json-prune-xhr-response, auxiliaryUi.messageRenderers.enforcementMessageViewModel playerResponse.auxiliaryUi.messageRenderers.enforcementMessageViewModel [].playerResponse.auxiliaryUi.messageRenderers.enforcementMessageViewModel, , propsToMatch, /\/(player|get_watch)(\?|$)/)
+www.youtube.com##+js(set, ytInitialPlayerResponse.auxiliaryUi.messageRenderers.enforcementMessageViewModel, undefined)
+www.youtube.com##+js(set, yt.config_.openPopupConfig.supportedPopups.enforcementMessageViewModel, false)
+! And it comes inside the player too, which is what signed-in viewers get on the first request for each video (seen
+! 2026-12-19: status ERROR, errorScreen.enforcementMessageViewModel). Ask again, and take the notice away once it plays.
+www.youtube.com##+js(youtube-notice-retry)
+www.youtube.com##ytd-watch-flexy[player-unavailable]:has(#error-screen ytd-enforcement-message-view-model):has(#movie_player:is(.playing-mode, .paused-mode, .buffering-mode):not(.unstarted-mode)) #error-screen
+www.youtube.com##ytd-watch-flexy[player-unavailable]:has(#error-screen ytd-enforcement-message-view-model):has(#movie_player:is(.playing-mode, .paused-mode, .buffering-mode):not(.unstarted-mode)) :is(#player-container-outer, #cinematics-container, #ytd-player > #container):style(visibility: visible !important;)

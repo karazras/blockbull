@@ -860,6 +860,61 @@
     });
   }
 
+  // youtube-notice-retry: YouTube can answer a signed-in viewer's first request for a video with its "Ad blockers
+  // violate..." notice inside the player. Asked again, it gives the video. Up to four tries per video: the
+  // first one plain, the others with the marks uBlock's request filters look for in the browser name.
+  // The notice stays invisible meanwhile; if YouTube still refuses after the last try, it is let through.
+  function youtubeNoticeRetry() {
+    var MARKS = ['', 'channel', 'oaeb', 'eafg'];
+    var tries = {}, last = 0, since = 0;
+    var sheet = null;
+    function hideNotice(on) { // a style sheet of our own, put back if the page replaces its list
+      try {
+        if (!sheet) {
+          sheet = new win.CSSStyleSheet();
+          sheet.replaceSync('#error-screen ytd-enforcement-message-view-model { opacity: 0 !important; pointer-events: none !important; }');
+        }
+        sheet.disabled = !on;
+        if (document.adoptedStyleSheets.indexOf(sheet) === -1) document.adoptedStyleSheets = document.adoptedStyleSheets.concat(sheet);
+      } catch (e) { /* old browser: the notice is seen for a moment */ }
+    }
+    function walled(r) {
+      var screen = r && r.playabilityStatus && r.playabilityStatus.errorScreen;
+      return !!screen && !!(screen.enforcementMessageViewModel || screen.bkaEnforcementMessageViewModel);
+    }
+    function response() {
+      var player = document.getElementById('movie_player');
+      return player && player.getPlayerResponse && player.getPlayerResponse();
+    }
+    function check() {
+      if (win.location.pathname !== '/watch' || !document.querySelector('ytd-watch-flexy[player-unavailable]')) { since = 0; hideNotice(true); return; }
+      since = since || Date.now();
+      var r = response();
+      hideNotice(Date.now() - since < 18000 || !!r && !walled(r));
+      if (Date.now() - last < 4000) return;
+      var player = document.getElementById('movie_player');
+      // The notice may come without the video's details; when it has them, they must be those of this page.
+      var query = new URLSearchParams(win.location.search), id = query.get('v');
+      if (r && r.videoDetails && r.videoDetails.videoId && r.videoDetails.videoId !== id) return;
+      if (!id || !walled(r)) return;
+      var n = tries[id] || 0;
+      if (n >= MARKS.length) return;
+      tries[id] = n + 1;
+      last = Date.now();
+      if (MARKS[n]) {
+        var client = win.ytcfg.data_.INNERTUBE_CONTEXT.client;
+        client.userAgent = client.userAgent.replace(/; (?:channel|oaeb|eafg)\)/, ')').replace(/(Mozilla\/5\.0 \([^)]+)/, '$1; ' + MARKS[n]);
+      }
+      var start = r.playerConfig && r.playerConfig.playbackStartConfig && r.playerConfig.playbackStartConfig.startSeconds;
+      var t = /^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s?)?$/.exec(query.get('t') || ''); // "90", "90s", "1m30s"
+      if (!start && t) start = (t[1] || 0) * 3600 + (t[2] || 0) * 60 + Number(t[3] || 0);
+      player.loadVideoById(id, start || undefined); // without it, YouTube goes on where you left the video
+    }
+    hideNotice(true);
+    document.addEventListener('yt-navigate-finish', function () { tries = {}; last = 0; since = 0; });
+    win.setInterval(function () { try { check(); } catch (e) { hideNotice(false); /* YouTube changed something: leave the page alone */ } }, 100);
+  }
+
   function removeAttr(attrs, selector) {
     var list = String(attrs || '').split(/\s*\|\s*/).filter(function (a) { return /^[A-Za-z_:][\w:.-]*$/.test(a); });
     if (!list.length) return;
@@ -929,6 +984,7 @@
     'trusted-replace-xhr-response': replaceXhrResponse,
     'trusted-prevent-dom-bypass': preventDomBypass,
     'trusted-edit-inbound-object': editInboundObject,
+    'youtube-notice-retry': youtubeNoticeRetry,
     'remove-node-text': removeNodeText,
     'replace-node-text': replaceNodeText,
     'remove-attr': removeAttr,

@@ -245,3 +245,72 @@ test('filter compiler: the long YouTube script and its request filters are kept,
   assert.deepEqual(on.calls[1], ['trusted-edit-inbound-object', 'JSON.stringify', '0', '[?.a][?.b=/x|y/].c=repl({"regex":"(?:#r)?$","replacement":"#r"})']);
   assert.equal(F.compileScriptlets(long + '\n' + edit).calls.length, 0);
 });
+
+test('BlockBull YouTube list: every filter is understood, and the notice window is taken out of the video data', () => {
+  const text = require('fs').readFileSync(require('path').join(__dirname, '..', 'filters', 'blockbull-youtube.txt'), 'utf8');
+  const written = text.split(/\r?\n/).filter((l) => l.includes('##+js('));
+  const { calls } = F.compileScriptlets(text, { trusted: true });
+  assert.equal(calls.length, written.length);
+
+  const notice = () => ({ auxiliaryUi: { messageRenderers: { enforcementMessageViewModel: { isVisible: true }, other: 1 } }, videoDetails: { videoId: 'x' } });
+  const clean = { auxiliaryUi: { messageRenderers: { other: 1 } }, videoDetails: { videoId: 'x' } };
+  const prune = calls.find((x) => x[0] === 'json-prune-fetch-response');
+  const run = async (url, body) => {
+    const lib = freshPage(JSON.stringify(body));
+    lib[prune[0]](...prune.slice(1));
+    return (await globalThis.window.fetch(url)).json();
+  };
+  return (async () => {
+    assert.deepEqual(await run('https://www.youtube.com/youtubei/v1/player?prettyPrint=false', notice()), clean);
+    assert.deepEqual(await run('https://www.youtube.com/youtubei/v1/get_watch?prettyPrint=false', [{ playerResponse: notice() }, { response: 1 }]), [{ playerResponse: clean }, { response: 1 }]);
+    assert.deepEqual(await run('https://www.youtube.com/youtubei/v1/browse', notice()), notice(), 'other requests are left alone');
+  })();
+});
+
+test('scriptlets: youtube-notice-retry asks for the video again, a few times at most, and only for this notice', () => {
+  const keep = { setInterval: globalThis.setInterval, now: Date.now };
+  let tick, now = 1e6, response, unavailable = true;
+  const asked = [], on = {};
+  const client = { userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36' };
+  try {
+    const lib = freshPage('');
+    globalThis.window.setInterval = (f) => { tick = f; };
+    globalThis.window.location = { pathname: '/watch', search: '?v=abc&t=1m30s' };
+    globalThis.window.ytcfg = { data_: { INNERTUBE_CONTEXT: { client } } };
+    Date.now = () => now;
+    let sheet;
+    globalThis.window.CSSStyleSheet = class { constructor() { sheet = this; } replaceSync(t) { this.text = t; } };
+    globalThis.document = { documentElement: null, adoptedStyleSheets: [], addEventListener: (n, f) => { on[n] = f; },
+      querySelector: () => (unavailable ? {} : null),
+      getElementById: () => ({ getPlayerResponse: () => response, loadVideoById: (id, t) => asked.push([id, t, (/channel|oaeb|eafg/.exec(client.userAgent) || [''])[0]]) }) };
+    lib['youtube-notice-retry']();
+    assert.deepEqual([globalThis.document.adoptedStyleSheets, sheet.disabled], [[sheet], false], 'invisible from the start');
+    const run = () => { now += 5000; tick(); };
+
+    response = { playabilityStatus: { status: 'ERROR', errorScreen: { playerErrorMessageRenderer: {} } } };
+    run(); // a video that is really not available
+    response = undefined; run();
+    response = { playabilityStatus: { errorScreen: { enforcementMessageViewModel: {} } }, videoDetails: { videoId: 'the one before' } };
+    run();
+    assert.deepEqual(asked, []);
+
+    response = { playabilityStatus: { status: 'ERROR', errorScreen: { enforcementMessageViewModel: {} } } };
+    on['yt-navigate-finish']();
+    run(); tick(); // the second one is too soon
+    assert.equal(sheet.disabled, false, 'still invisible while it asks again');
+    assert.deepEqual(asked, [['abc', 90, '']]);
+    run(); run(); run(); run(); run();
+    assert.deepEqual(asked.map((x) => x[2]), ['', 'channel', 'oaeb', 'eafg'], 'four tries, then it stops');
+    assert.equal(client.userAgent, 'Mozilla/5.0 (Windows NT 10.0; Win64; x64; eafg) AppleWebKit/537.36');
+
+    assert.equal(sheet.disabled, true, 'every try refused: the notice is let through');
+
+    on['yt-navigate-finish'](); // another video: starts over
+    globalThis.window.location.search = '?v=def';
+    tick();
+    assert.deepEqual(asked[4].slice(0, 2), ['def', undefined]);
+    assert.equal(sheet.disabled, false);
+    unavailable = false; run();
+    assert.equal(asked.length, 5);
+  } finally { Date.now = keep.now; globalThis.setInterval = keep.setInterval; }
+});

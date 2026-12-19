@@ -696,6 +696,7 @@
     ['trusted-replace-xhr-response'],
     ['trusted-prevent-dom-bypass'],
     ['trusted-edit-inbound-object'],
+    ['youtube-notice-retry'], // BlockBull's own, for filters/blockbull-youtube.txt
     ['remove-node-text', 'rmnt'],
     ['replace-node-text', 'rpnt'],
     ['remove-attr', 'ra'],
@@ -706,7 +707,7 @@
   ].forEach((names) => names.forEach((n) => { SCRIPTLETS[n] = names[0]; }));
   // They rewrite what a site's server sends: only uBlock Origin's own lists may use them (as in uBlock).
   const TRUSTED = new Set(['trusted-replace-fetch-response', 'trusted-replace-xhr-response', 'trusted-prevent-dom-bypass',
-    'trusted-edit-inbound-object']);
+    'trusted-edit-inbound-object', 'youtube-notice-retry']);
   // Longest filter and longest argument. uBlock's own lists have a few long ones (YouTube's is about 4,500).
   const SCRIPTLET_MAX = { line: 4000, arg: 1000 };
   const SCRIPTLET_MAX_TRUSTED = { line: 12000, arg: 10000 };
